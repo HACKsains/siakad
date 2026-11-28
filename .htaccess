@@ -1,0 +1,70 @@
+# ==============================================================================
+# ILMUNA SIAKAD — PRODUCTION & LOCAL .HTACCESS
+# Clean URLs, Keamanan Direktori & Izin Hardware Kiosk (Kamera, GPS, WebUSB)
+# ==============================================================================
+
+<IfModule mod_headers.c>
+    Header unset Permissions-Policy
+    Header always set Permissions-Policy "geolocation=(self), camera=(self), usb=(self), microphone=()"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# Lewati auto_prepend Guardian Dome untuk API, Webhook, SSO Callback & Export
+<FilesMatch "^(sso-callback|sso-logout-webhook|logout|payment-webhook|payment-checkout|scan-attendance|print-late-slip|rfid-mapping|export-excel)\.php$">
+    <IfModule lsapi_module>
+        php_value auto_prepend_file none
+    </IfModule>
+    <IfModule php7_module>
+        php_value auto_prepend_file none
+    </IfModule>
+</FilesMatch>
+
+# Blokir akses berkas sensitif
+<FilesMatch "(^\.ht|\.env$|\.sql$|\.sqlite$|\.git|config\.local\.php$|PROMPT_AWAL\.md$|IMPLEMENTATION_PLAN\.md$|SIAKAD_BLUEPRINT\.md$|README\.md$|DATABASE_SCHEMA\.sql$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order deny,allow
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+Options -Indexes
+
+# PWA Manifest & SW no-cache
+AddType application/manifest+json .webmanifest
+<FilesMatch "^(sw\.js|manifest\.json)$">
+    <IfModule mod_headers.c>
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+    </IfModule>
+</FilesMatch>
+
+# Clean URLs (tanpa .php)
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# 1. File atau folder fisik langsung dilayani
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# 2. Rewrite path tanpa .php ke file .php terkait
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}\.php -f
+RewriteRule ^(.+?)/?$ $1.php [L,QSA]
+
+# 3. Route khusus
+RewriteRule ^gateway/?$ gateway.php [L,QSA]
+RewriteRule ^scan/?$ scan.php [L,QSA]
+
+# 4. Fallback ke index.php
+RewriteRule ^index\.php$ - [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . index.php [L]
+</IfModule>
+

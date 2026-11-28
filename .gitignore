@@ -1,0 +1,5 @@
+config.local.php
+.env
+*.log
+uploads/gsm_bukti/*
+!uploads/gsm_bukti/.gitkeep
