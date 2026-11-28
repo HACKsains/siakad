@@ -60,12 +60,11 @@ $stAbs = $pdo->prepare("
 $stAbs->execute(['tgl' => $today]);
 $absToday = $stAbs->fetch(PDO::FETCH_ASSOC) ?: [];
 
-// 6 Mutasi GSM Terbaru
-$recentMutasi = $pdo->query("
-    SELECT m.*, p.metode_bayar, p.gateway_provider
-    FROM gsm_mutasi_kas m
-    LEFT JOIN gsm_pembayaran p ON p.id = m.id_pembayaran
-    ORDER BY m.id DESC LIMIT 6
+// 6 Riwayat Sinkronisasi Master LMS & SSO Terbaru
+$recentSyncs = $pdo->query("
+    SELECT *
+    FROM siakad_sync_logs
+    ORDER BY id DESC LIMIT 6
 ")->fetchAll(PDO::FETCH_ASSOC);
 
 // 6 Aktivitas Absensi Hari Ini
@@ -80,7 +79,7 @@ $stRecAbs = $pdo->prepare("
 $stRecAbs->execute(['tgl' => $today]);
 $recentAbs = $stRecAbs->fetchAll(PDO::FETCH_ASSOC);
 
-$lastSync = $pdo->query("SELECT * FROM siakad_sync_logs ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+$lastSync = $recentSyncs[0] ?? null;
 
 $pageTitle = 'Dashboard SIAKAD';
 require_once BASE_PATH . '/includes/header.php';
@@ -102,8 +101,8 @@ require_once BASE_PATH . '/includes/header.php';
         <a href="<?= BASE_URL ?>/dashboard/admin/sync-master" class="siakad-btn siakad-btn-outline siakad-btn-sm">
             <iconify-icon icon="solar:refresh-circle-bold" width="15"></iconify-icon> Sinkron Master LMS
         </a>
-        <a href="<?= BASE_URL ?>/dashboard/admin/gsm-monitoring" class="siakad-btn siakad-btn-outline siakad-btn-sm">
-            <iconify-icon icon="solar:wallet-money-bold" width="15"></iconify-icon> Monitoring GSM
+        <a href="<?= BASE_URL ?>/dashboard/admin/erapor" class="siakad-btn siakad-btn-outline siakad-btn-sm">
+            <iconify-icon icon="solar:diploma-verified-bold" width="15"></iconify-icon> Leger &amp; E-Rapor
         </a>
         <a href="<?= BASE_URL ?>/scan" class="siakad-btn siakad-btn-primary siakad-btn-sm">
             <iconify-icon icon="solar:scanner-bold" width="15"></iconify-icon> Buka Kiosk Presensi
@@ -111,42 +110,8 @@ require_once BASE_PATH . '/includes/header.php';
     </div>
 </div>
 
-<!-- 2 Tabel Utama Real-Time: Mutasi Kas GSM & Presensi Hari Ini (Tanpa Kartu Statistik) -->
+<!-- 2 Tabel Utama Real-Time: Aktivitas Presensi Hari Ini & Log Sinkronisasi Master LMS (Tanpa Kartu Statistik) -->
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
-    <div class="siakad-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-            <strong style="color:var(--lumina-navy);font-family:Outfit,sans-serif;font-size:15px;display:flex;align-items:center;gap:8px;">
-                <iconify-icon icon="solar:bill-list-bold" width="18" style="color:var(--lumina-sky);"></iconify-icon>
-                Mutasi Kas GSM Terbaru
-            </strong>
-            <a href="<?= BASE_URL ?>/dashboard/admin/gsm-mutasi" class="siakad-btn siakad-btn-outline siakad-btn-sm">Lihat Semua</a>
-        </div>
-        <div class="siakad-table-wrap">
-            <table class="siakad-table">
-                <thead>
-                    <tr><th>Kode</th><th>Keterangan</th><th>Metode</th><th style="text-align:right;">Nominal</th></tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($recentMutasi)): ?>
-                        <tr><td colspan="4" style="text-align:center;color:var(--lumina-text-muted);padding:24px;">Belum ada mutasi pembayaran GSM tercatat.</td></tr>
-                    <?php else: foreach ($recentMutasi as $m): ?>
-                        <tr>
-                            <td><code style="font-size:11.5px;font-weight:700;color:var(--lumina-navy);"><?= siakad_e($m['kode_mutasi']) ?></code></td>
-                            <td>
-                                <div style="font-weight:600;color:var(--lumina-text-title);"><?= siakad_e($m['keterangan']) ?></div>
-                                <small style="color:var(--lumina-text-light);"><?= date('d/m/Y H:i', strtotime($m['tanggal_mutasi'])) ?></small>
-                            </td>
-                            <td><span class="siakad-badge info"><?= siakad_e($m['metode_bayar'] ?: 'Tunai') ?></span></td>
-                            <td style="text-align:right;font-weight:800;color:<?= $m['jenis'] === 'keluar' ? '#DC2626' : '#059669' ?>;">
-                                <?= $m['jenis'] === 'keluar' ? '-' : '+' ?><?= siakad_format_rupiah($m['nominal']) ?>
-                            </td>
-                        </tr>
-                    <?php endforeach; endif; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
-
     <div class="siakad-card">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
             <strong style="color:var(--lumina-navy);font-family:Outfit,sans-serif;font-size:15px;display:flex;align-items:center;gap:8px;">
@@ -177,6 +142,39 @@ require_once BASE_PATH . '/includes/header.php';
                                 <?= $a['jam_masuk'] ? substr($a['jam_masuk'], 0, 5) : '--:--' ?> / <?= $a['jam_pulang'] ? substr($a['jam_pulang'], 0, 5) : '--:--' ?>
                             </td>
                             <td><span class="siakad-badge muted"><?= siakad_e($a['metode']) ?></span></td>
+                        </tr>
+                    <?php endforeach; endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="siakad-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <strong style="color:var(--lumina-navy);font-family:Outfit,sans-serif;font-size:15px;display:flex;align-items:center;gap:8px;">
+                <iconify-icon icon="solar:refresh-circle-bold" width="18" style="color:var(--lumina-sky);"></iconify-icon>
+                Riwayat Sinkronisasi Master LMS &amp; SSO
+            </strong>
+            <a href="<?= BASE_URL ?>/dashboard/admin/sync-master" class="siakad-btn siakad-btn-outline siakad-btn-sm">Kelola Sinkron</a>
+        </div>
+        <div class="siakad-table-wrap">
+            <table class="siakad-table">
+                <thead>
+                    <tr><th>Scope</th><th>Status</th><th>Rekor</th><th>Waktu</th></tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($recentSyncs)): ?>
+                        <tr><td colspan="4" style="text-align:center;color:var(--lumina-text-muted);padding:24px;">Belum ada riwayat sinkronisasi master LMS.</td></tr>
+                    <?php else: foreach ($recentSyncs as $sy): ?>
+                        <tr>
+                            <td><code style="font-size:11.5px;font-weight:700;color:var(--lumina-navy);"><?= siakad_e(strtoupper((string)$sy['sync_type'])) ?></code></td>
+                            <td>
+                                <span class="siakad-badge <?= ($sy['status'] ?? '') === 'success' ? 'success' : 'danger' ?>">
+                                    <?= siakad_e(strtoupper((string)($sy['status'] ?? 'SUCCESS'))) ?>
+                                </span>
+                            </td>
+                            <td style="font-weight:700;color:var(--lumina-text-title);"><?= (int)($sy['records_synced'] ?? 0) ?> data</td>
+                            <td><small style="color:var(--lumina-text-light);"><?= date('d/m/Y H:i', strtotime($sy['created_at'])) ?></small></td>
                         </tr>
                     <?php endforeach; endif; ?>
                 </tbody>

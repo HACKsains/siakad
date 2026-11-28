@@ -13,7 +13,7 @@ require_once __DIR__ . '/../../auth.php';
 require_once BASE_PATH . '/includes/payment-gateway.php';
 require_once BASE_PATH . '/includes/xlsx-engine.php';
 
-requireRole(['admin', 'bendahara']);
+requireRole(['bendahara']);
 
 $pdo     = getDBConnection();
 $user    = getCurrentUser();

@@ -201,6 +201,10 @@ $todayHijri   = siakad_get_tanggal_hijriyah($todayYmd, 'full');
                 </span>
             </div>
             <div class="kiosk-hw-group">
+                <button type="button" id="btnKioskFullscreen" class="k-btn k-btn-outline" onclick="kioskToggleFullscreen()" title="Tampilan Layar Penuh (Fullscreen)">
+                    <iconify-icon id="iconKioskFullscreen" icon="solar:full-screen-bold" width="16"></iconify-icon>
+                    <span id="txtKioskFullscreen">Layar Penuh</span>
+                </button>
                 <button type="button" class="k-btn k-btn-danger" onclick="openIlmunaModal('modalKioskLogout')">
                     <iconify-icon icon="solar:lock-password-bold" width="16"></iconify-icon> Keluar Kiosk (PIN)
                 </button>
@@ -302,8 +306,8 @@ $todayHijri   = siakad_get_tanggal_hijriyah($todayYmd, 'full');
         </div>
         <form onsubmit="kioskVerifyLogout(event)">
             <div class="ilm-modal-body">
-                <label style="display:block;font-size:12.5px;font-weight:700;color:#1D3B5E;margin-bottom:6px;">PIN / Password Kiosk (Default: 123456)</label>
-                <input type="password" id="kioskLogoutPin" class="k-input" style="width:100%;" placeholder="Masukkan PIN..." required>
+                <label style="display:block;font-size:12.5px;font-weight:700;color:#1D3B5E;margin-bottom:6px;">PIN / Password Petugas Kiosk</label>
+                <input type="password" id="kioskLogoutPin" class="k-input" style="width:100%;" placeholder="Masukkan PIN Kiosk..." required>
             </div>
             <div class="ilm-modal-footer">
                 <button type="button" class="ilm-modal-btn ilm-modal-btn--ghost" onclick="closeIlmunaModal('modalKioskLogout')">Batal</button>

@@ -4,7 +4,7 @@
  * ILMUNA SIAKAD — ROLE-AWARE SIDEBAR & MOBILE MENU CONFIGURATION
  * ==============================================================================
  * Empat Peran Resmi SIAKAD (Tupoksi Terpisah Tegas):
- *   1. admin      : Seluruh pengelolaan SIAKAD
+ *   1. admin      : Pengelolaan Akademik, Kiosk Presensi, RFID, Kartu Pelajar, Buku Induk, E-Rapor & Sinkron LMS (Tanpa Pembayaran GSM)
  *   2. bendahara  : Murni Keuangan GSM (Monitoring & Tagihan GSM, Tarif GSM & Gateway, Buku Mutasi Kas GSM)
  *   3. guru_bk    : Murni Ke-BK-an (Kedisiplinan, Keterlambatan & Pembinaan BK + Matrix Absensi & Perizinan Siswa)
  *   4. orang_tua  : Murni Portal Orang Tua / Wali (Tagihan & Mutasi GSM, Absensi Harian Anak, Nilai & E-Rapor Anak)
@@ -17,7 +17,7 @@ if (!defined('BASE_PATH')) {
 $sidebarMenus = [
 
     /* ======================================================================
-     * 1. ADMIN (AKSES PENUH SIAKAD)
+     * 1. ADMIN (AKADEMIK, KIOSK, KARTU PELAJAR, RFID, E-RAPOR & SINKRON LMS)
      * ====================================================================== */
     'admin' => [
         ['type' => 'category', 'label' => 'Ringkasan'],
@@ -27,31 +27,6 @@ $sidebarMenus = [
             'href'  => BASE_URL . '/dashboard/admin',
             'icon'  => 'solar:widget-5-bold',
             'route' => 'index',
-        ],
-
-        ['type' => 'category', 'label' => 'Pembayaran GSM Bulanan'],
-        [
-            'type'  => 'item',
-            'label' => 'Monitoring & Tagihan GSM',
-            'href'  => BASE_URL . '/dashboard/admin/gsm-monitoring',
-            'icon'  => 'solar:wallet-money-bold',
-            'route' => 'gsm-monitoring',
-            'badge' => ['text' => 'GSM'],
-        ],
-        [
-            'type'  => 'item',
-            'label' => 'Tarif GSM & Gateway',
-            'href'  => BASE_URL . '/dashboard/admin/gsm-tarif',
-            'icon'  => 'solar:card-transfer-bold',
-            'route' => 'gsm-tarif',
-        ],
-        [
-            'type'  => 'item',
-            'label' => 'Buku Mutasi Kas GSM',
-            'href'  => BASE_URL . '/dashboard/admin/gsm-mutasi',
-            'icon'  => 'solar:bill-list-bold',
-            'route' => 'gsm-mutasi',
-            'badge' => ['text' => 'KAS', 'style' => 'background: rgba(16, 185, 129, 0.15); color: #059669; box-shadow: none;'],
         ],
 
         ['type' => 'category', 'label' => 'Absensi, Kiosk & BK'],
@@ -238,9 +213,9 @@ $mobileNavMenus = [
     'admin' => [
         'primary' => [
             ['label' => 'Dash',    'icon' => 'solar:widget-5-bold',              'href' => BASE_URL . '/dashboard/admin',                'match' => 'index'],
-            ['label' => 'GSM',     'icon' => 'solar:wallet-money-bold',          'href' => BASE_URL . '/dashboard/admin/gsm-monitoring', 'match' => 'gsm-monitoring'],
             ['label' => 'Absensi', 'icon' => 'solar:checklist-minimalistic-bold','href' => BASE_URL . '/dashboard/admin/absensi-harian', 'match' => 'absensi-harian'],
-            ['label' => 'BK',      'icon' => 'solar:shield-warning-bold',        'href' => BASE_URL . '/dashboard/admin/bk-kedisiplinan','match' => 'bk-kedisiplinan'],
+            ['label' => 'E-Rapor', 'icon' => 'solar:diploma-verified-bold',      'href' => BASE_URL . '/dashboard/admin/erapor',         'match' => 'erapor'],
+            ['label' => 'Sinkron', 'icon' => 'solar:refresh-circle-bold',        'href' => BASE_URL . '/dashboard/admin/sync-master',    'match' => 'sync-master'],
         ],
     ],
     'bendahara' => [

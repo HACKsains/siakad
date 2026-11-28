@@ -22,7 +22,7 @@ function siakad_role_meta_map(): array {
         'admin' => [
             'name'    => 'Administrator SIAKAD',
             'badge'   => 'ADMINISTRATOR',
-            'desc'    => 'Kelola GSM bulanan, absensi kiosk, kartu pelajar, RFID, E-Rapor & sinkron LMS',
+            'desc'    => 'Kelola absensi kiosk, kartu pelajar, RFID, buku induk, E-Rapor & sinkron LMS',
             'icon'    => 'solar:widget-5-bold',
             'color'   => '#1D3B5E',
             'variant' => 'dash-admin',

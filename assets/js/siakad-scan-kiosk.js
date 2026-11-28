@@ -398,6 +398,42 @@
         inp.focus();
     };
 
+    function syncFullscreenButtonState() {
+        const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        const icon = el('iconKioskFullscreen');
+        const txt  = el('txtKioskFullscreen');
+        const btn  = el('btnKioskFullscreen');
+        if (icon) icon.setAttribute('icon', isFs ? 'solar:quit-full-screen-bold' : 'solar:full-screen-bold');
+        if (txt)  txt.textContent = isFs ? 'Keluar Layar Penuh' : 'Layar Penuh';
+        if (btn)  btn.className = 'k-btn ' + (isFs ? 'k-btn-primary' : 'k-btn-outline');
+    }
+
+    global.kioskToggleFullscreen = async function () {
+        try {
+            const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+            if (!isFs) {
+                const root = document.documentElement;
+                if (root.requestFullscreen) {
+                    await root.requestFullscreen();
+                } else if (root.webkitRequestFullscreen) {
+                    root.webkitRequestFullscreen();
+                }
+            } else {
+                if (document.exitFullscreen) {
+                    await document.exitFullscreen();
+                } else if (document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                }
+            }
+            syncFullscreenButtonState();
+        } catch (err) {
+            Ilmuna.warning('Layar Penuh', 'Browser menolak mode layar penuh: ' + (err.message || err));
+        }
+    };
+
+    document.addEventListener('fullscreenchange', syncFullscreenButtonState);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenButtonState);
+
     global.kioskVerifyLogout = async function (e) {
         e.preventDefault();
         const pin = el('kioskLogoutPin').value;
@@ -407,6 +443,9 @@
         const res = await fetch(BASE + '/api/scan-attendance.php', { method: 'POST', body: fd });
         const data = await res.json();
         if (data.success) {
+            if (document.fullscreenElement && document.exitFullscreen) {
+                try { await document.exitFullscreen(); } catch (_) {}
+            }
             Ilmuna.success('Akses Diterima', data.message);
             setTimeout(() => { window.location.href = BASE + '/dashboard/admin'; }, 600);
         } else {

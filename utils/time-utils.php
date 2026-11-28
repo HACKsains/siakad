@@ -22,7 +22,7 @@ if (!defined('KIOSK_COOLDOWN_SECONDS'))      define('KIOSK_COOLDOWN_SECONDS', 60
 if (!defined('KIOSK_TTS_ENABLED'))           define('KIOSK_TTS_ENABLED', true);
 if (!defined('KIOSK_WELCOME_MUSIC_ENABLED')) define('KIOSK_WELCOME_MUSIC_ENABLED', true);
 if (!defined('KIOSK_REQUIRE_LATE_SLIP'))     define('KIOSK_REQUIRE_LATE_SLIP', true);
-if (!defined('KIOSK_LOGOUT_PIN'))            define('KIOSK_LOGOUT_PIN', '123456');
+if (!defined('KIOSK_LOGOUT_PIN'))            define('KIOSK_LOGOUT_PIN', '20262811');
 
 // ==============================================================================
 // FUNGSI UTILITAS WAKTU

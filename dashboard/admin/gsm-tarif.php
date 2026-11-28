@@ -8,7 +8,7 @@ require_once __DIR__ . '/../../config.php';
 require_once __DIR__ . '/../../auth.php';
 require_once BASE_PATH . '/includes/mail-engine.php';
 
-requireRole(['admin', 'bendahara']);
+requireRole(['bendahara']);
 
 $pdo     = getDBConnection();
 $sekolah = siakad_get_sekolah($pdo);
