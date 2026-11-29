@@ -5,8 +5,9 @@
 -- Terintegrasi dengan Margo One SSO & Ilmuna Learn (LMS)
 -- Catatan: Pengaturan Kartu Pelajar (includes/kartu-pelajar-config.php),
 --          Pengaturan PDF E-Rapor & Leger (includes/erapor-pdf-config.php),
---          Pengaturan Struk Termal Terlambat (includes/late-slip-config.php), dan
---          Konstanta & Utilitas Waktu Kiosk (utils/time-utils.php)
+--          Pengaturan Struk Termal Terlambat (includes/late-slip-config.php),
+--          Konstanta & Utilitas Waktu Kiosk (utils/time-utils.php), serta
+--          Pengaturan Payment Gateway & Rekening GSM (config.php)
 --          disimpan langsung di file kode PHP (bukan di database).
 -- ==============================================================================
 
@@ -403,21 +404,14 @@ CREATE TABLE IF NOT EXISTS `siakad_sync_logs` (
 
 -- ==============================================================================
 -- SEED AWAL PENGATURAN & TARIF GSM DEFAULT
+-- (Payment Gateway & Rekening Sekolah disimpan di config.php, bukan database)
 -- ==============================================================================
 INSERT IGNORE INTO `siakad_settings` (`setting_key`, `setting_value`) VALUES
 ('gsm_default_nominal', '50000'),
 ('gsm_due_day', '10'),
-('gsm_bank_info', 'BSI 7123456789 a.n. Bendahara GSM Ilmuna'),
 ('gsm_notif_h3_enabled', '1'),
 ('gsm_notif_due_enabled', '1'),
-('gsm_notif_paid_enabled', '1'),
-('pg_enabled', '1'),
-('pg_provider', 'midtrans'),
-('pg_mode', 'sandbox'),
-('pg_merchant_id', ''),
-('pg_client_key', ''),
-('pg_server_key', ''),
-('pg_webhook_secret', '');
+('gsm_notif_paid_enabled', '1');
 
 INSERT IGNORE INTO `gsm_tarif` (`id`, `tahun_pelajaran`, `id_kelas`, `nominal_bulanan`, `tanggal_jatuh_tempo`, `keterangan`, `is_active`)
 VALUES (1, '2026/2027', NULL, 50000.00, 10, 'Tarif Standar Bulanan Gerakan Sekolah Mengaji (GSM)', 1);

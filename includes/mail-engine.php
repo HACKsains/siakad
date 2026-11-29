@@ -370,7 +370,7 @@ function siakad_log_gsm_notif(PDO $pdo, array $entry): void {
  */
 function siakad_send_gsm_reminder_email(PDO $pdo, string $emailTujuan, string $namaOrtu, array $tagihanItems, string $notifType = 'reminder_h3'): array {
     $sekolah  = siakad_get_sekolah($pdo);
-    $bankInfo = siakad_get_setting($pdo, 'gsm_bank_info', 'BSI / Pembayaran Online Web SIAKAD');
+    $bankInfo = siakad_gsm_bank_info();
 
     $labelMap = [
         'reminder_h3'      => ['PENGINGAT H-3 JATUH TEMPO GSM', 'Waktunya Pembayaran Iuran GSM Bulanan'],

@@ -104,7 +104,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'uploa
 }
 
 $pgCfg    = siakad_pg_config($pdo);
-$bankInfo = siakad_get_setting($pdo, 'gsm_bank_info', 'BSI 7123456789 a.n. Bendahara GSM');
+$bankInfo = siakad_gsm_bank_info();
 
 $tagihanList = [];
 $mutasiList  = [];

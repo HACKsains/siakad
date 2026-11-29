@@ -6,6 +6,7 @@
  */
 require_once __DIR__ . '/../../config.php';
 require_once __DIR__ . '/../../auth.php';
+require_once BASE_PATH . '/includes/payment-gateway.php';
 require_once BASE_PATH . '/includes/mail-engine.php';
 
 requireRole(['bendahara']);
@@ -58,20 +59,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 
     if ($action === 'save_gateway') {
-        $keys = [
-            'pg_enabled'        => !empty($_POST['pg_enabled']) ? '1' : '0',
-            'pg_provider'       => trim((string)($_POST['pg_provider'] ?? 'midtrans')),
-            'pg_mode'           => trim((string)($_POST['pg_mode'] ?? 'sandbox')),
-            'pg_merchant_id'    => trim((string)($_POST['pg_merchant_id'] ?? '')),
-            'pg_client_key'     => trim((string)($_POST['pg_client_key'] ?? '')),
-            'pg_server_key'     => trim((string)($_POST['pg_server_key'] ?? '')),
-            'pg_webhook_secret' => trim((string)($_POST['pg_webhook_secret'] ?? '')),
-            'gsm_bank_info'     => trim((string)($_POST['gsm_bank_info'] ?? '')),
-        ];
-        foreach ($keys as $k => $v) {
-            siakad_set_setting($pdo, $k, $v);
-        }
-        siakad_json(['success' => true, 'message' => 'Pengaturan Payment Gateway & Rekening berhasil disimpan.']);
+        siakad_json([
+            'success' => false,
+            'message' => 'Pengaturan Payment Gateway & Info Rekening Sekolah kini dikelola langsung di file config.php (tidak disimpan di database).'
+        ], 400);
     }
 
     if ($action === 'save_beasiswa') {
@@ -151,6 +142,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 }
 
 $settings  = siakad_get_all_settings($pdo);
+$pgCfg     = siakad_pg_config($pdo);
+$bankInfo  = siakad_gsm_bank_info();
 $kelasList = $pdo->query("SELECT * FROM siakad_kelas ORDER BY nama_kelas ASC")->fetchAll(PDO::FETCH_ASSOC);
 $tarifList = $pdo->query("
     SELECT t.*, k.nama_kelas
@@ -245,69 +238,75 @@ require_once BASE_PATH . '/includes/header.php';
     </div>
 </div>
 
-<!-- TAB 2: PAYMENT GATEWAY -->
+<!-- TAB 2: PAYMENT GATEWAY (READ-ONLY DARI config.php) -->
 <div id="tabGateway" class="siakad-tab-pane" style="display:none;">
+    <?php
+    $pgProviderLabels = [
+        'midtrans' => 'Midtrans (Snap / QRIS / VA)',
+        'xendit'   => 'Xendit (Invoice API v2)',
+        'tripay'   => 'Tripay (QRIS / Virtual Account)',
+        'duitku'   => 'Duitku (POP v2)',
+    ];
+    $maskKey = static function (string $val): string {
+        $v = trim($val);
+        if ($v === '') return '';
+        $len = strlen($v);
+        if ($len <= 10) return str_repeat('•', $len);
+        return substr($v, 0, 8) . str_repeat('•', min(16, max(4, $len - 12))) . substr($v, -4);
+    };
+    ?>
     <div class="siakad-card" style="max-width:820px;">
-        <form id="formGateway" onsubmit="saveGateway(event)">
-            <div class="siakad-form-grid">
-                <div class="siakad-form-group full" style="background:#F0F9FF;border:1px solid #BAE6FD;padding:12px 14px;border-radius:12px;">
-                    <label style="color:#0369A1;">URL Callback / Webhook Resmi (Pasang di Dashboard Payment Gateway)</label>
-                    <div style="display:flex;gap:8px;align-items:center;">
-                        <input type="text" class="siakad-input" id="webhookUrlBox" value="<?= siakad_e($webhookUrl) ?>" readonly style="flex:1;font-family:monospace;font-size:12px;">
-                        <button type="button" class="siakad-btn siakad-btn-outline siakad-btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('webhookUrlBox').value);Ilmuna.success('Disalin','URL Webhook disalin ke clipboard.')">
-                            <iconify-icon icon="solar:copy-bold" width="15"></iconify-icon> Salin
-                        </button>
-                    </div>
-                </div>
-                <div class="siakad-form-group">
-                    <label>Aktifkan Bayar Online (Payment Gateway)</label>
-                    <select name="pg_enabled" class="siakad-select">
-                        <option value="1" <?= ($settings['pg_enabled'] ?? '1') === '1' ? 'selected' : '' ?>>Aktif (Orang Tua bisa bayar QRIS / VA / E-Wallet)</option>
-                        <option value="0" <?= ($settings['pg_enabled'] ?? '1') !== '1' ? 'selected' : '' ?>>Nonaktif (Hanya Tunai di Sekolah)</option>
-                    </select>
-                </div>
-                <div class="siakad-form-group">
-                    <label>Provider Payment Gateway</label>
-                    <select name="pg_provider" class="siakad-select">
-                        <?php foreach (['midtrans' => 'Midtrans (Snap / QRIS / VA)', 'xendit' => 'Xendit (Invoice API v2)', 'tripay' => 'Tripay (QRIS / Virtual Account)', 'duitku' => 'Duitku (POP v2)'] as $pv => $pl): ?>
-                            <option value="<?= $pv ?>" <?= ($settings['pg_provider'] ?? 'midtrans') === $pv ? 'selected' : '' ?>><?= $pl ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="siakad-form-group">
-                    <label>Mode Lingkungan</label>
-                    <select name="pg_mode" class="siakad-select">
-                        <option value="sandbox" <?= ($settings['pg_mode'] ?? 'sandbox') === 'sandbox' ? 'selected' : '' ?>>Sandbox (Uji Coba &amp; Simulator Built-in)</option>
-                        <option value="production" <?= ($settings['pg_mode'] ?? 'sandbox') === 'production' ? 'selected' : '' ?>>Production (Transaksi Nyata)</option>
-                    </select>
-                </div>
-                <div class="siakad-form-group">
-                    <label>Merchant ID / Code</label>
-                    <input type="text" name="pg_merchant_id" class="siakad-input" value="<?= siakad_e($settings['pg_merchant_id'] ?? '') ?>" placeholder="Opsional untuk Sandbox Simulator">
-                </div>
-                <div class="siakad-form-group">
-                    <label>Client Key / Public Key</label>
-                    <input type="text" name="pg_client_key" class="siakad-input" value="<?= siakad_e($settings['pg_client_key'] ?? '') ?>" placeholder="SB-Mid-client-...">
-                </div>
-                <div class="siakad-form-group">
-                    <label>Server Key / Secret API Key</label>
-                    <input type="password" name="pg_server_key" class="siakad-input" value="<?= siakad_e($settings['pg_server_key'] ?? '') ?>" placeholder="Kosongkan untuk pakai Sandbox Simulator">
-                </div>
-                <div class="siakad-form-group full">
-                    <label>Webhook Callback Token / Private Secret</label>
-                    <input type="password" name="pg_webhook_secret" class="siakad-input" value="<?= siakad_e($settings['pg_webhook_secret'] ?? '') ?>" placeholder="Digunakan untuk verifikasi X-Callback-Token / HMAC">
-                </div>
-                <div class="siakad-form-group full">
-                    <label>Info Rekening Sekolah (Ditampilkan di Email &amp; Portal Orang Tua)</label>
-                    <input type="text" name="gsm_bank_info" class="siakad-input" value="<?= siakad_e($settings['gsm_bank_info'] ?? '') ?>" placeholder="BSI 7123456789 a.n. Bendahara GSM">
+        <div style="background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;padding:12px 14px;border-radius:12px;margin-bottom:16px;font-size:12.5px;display:flex;align-items:flex-start;gap:10px;">
+            <iconify-icon icon="solar:shield-keyhole-bold" width="20" style="flex-shrink:0;margin-top:1px;"></iconify-icon>
+            <div>
+                <strong>Dikelola di File Konfigurasi (<code>config.php</code>):</strong><br>
+                Seluruh kredensial Payment Gateway (<code>PG_*</code>) dan Info Rekening Sekolah (<code>GSM_BANK_INFO</code>) tidak disimpan di database demi keamanan, dan dibaca langsung dari <code>config.php</code>.
+            </div>
+        </div>
+
+        <div class="siakad-form-grid">
+            <div class="siakad-form-group full" style="background:#F0F9FF;border:1px solid #BAE6FD;padding:12px 14px;border-radius:12px;">
+                <label style="color:#0369A1;">URL Callback / Webhook Resmi (Pasang di Dashboard Payment Gateway)</label>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <input type="text" class="siakad-input" id="webhookUrlBox" value="<?= siakad_e($webhookUrl) ?>" readonly style="flex:1;font-family:monospace;font-size:12px;">
+                    <button type="button" class="siakad-btn siakad-btn-outline siakad-btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('webhookUrlBox').value);Ilmuna.success('Disalin','URL Webhook disalin ke clipboard.')">
+                        <iconify-icon icon="solar:copy-bold" width="15"></iconify-icon> Salin
+                    </button>
                 </div>
             </div>
-            <div style="margin-top:16px;display:flex;justify-content:flex-end;">
-                <button type="submit" class="siakad-btn siakad-btn-primary">
-                    <iconify-icon icon="solar:disk-bold" width="16"></iconify-icon> Simpan Pengaturan Gateway
-                </button>
+            <div class="siakad-form-group">
+                <label>Aktifkan Bayar Online (<code>PG_ENABLED</code>)</label>
+                <input type="text" class="siakad-input" value="<?= !empty($pgCfg['enabled']) ? 'Aktif (Orang Tua bisa bayar QRIS / VA / E-Wallet)' : 'Nonaktif (Hanya Tunai di Sekolah)' ?>" readonly>
             </div>
-        </form>
+            <div class="siakad-form-group">
+                <label>Provider Payment Gateway (<code>PG_PROVIDER</code>)</label>
+                <input type="text" class="siakad-input" value="<?= siakad_e($pgProviderLabels[$pgCfg['provider']] ?? strtoupper($pgCfg['provider'])) ?>" readonly>
+            </div>
+            <div class="siakad-form-group">
+                <label>Mode Lingkungan (<code>PG_MODE</code>)</label>
+                <input type="text" class="siakad-input" value="<?= $pgCfg['mode'] === 'production' ? 'Production (Transaksi Nyata)' : 'Sandbox (Uji Coba & Simulator Built-in)' ?>" readonly>
+            </div>
+            <div class="siakad-form-group">
+                <label>Merchant ID / Code (<code>PG_MERCHANT_ID</code>)</label>
+                <input type="text" class="siakad-input" value="<?= siakad_e($pgCfg['merchant_id'] !== '' ? $pgCfg['merchant_id'] : 'Kosong (Opsional untuk Sandbox Simulator)') ?>" readonly>
+            </div>
+            <div class="siakad-form-group">
+                <label>Client Key / Public Key (<code>PG_CLIENT_KEY</code>)</label>
+                <input type="text" class="siakad-input" style="font-family:monospace;" value="<?= siakad_e($pgCfg['client_key'] !== '' ? $pgCfg['client_key'] : 'Belum diisi di config.php') ?>" readonly>
+            </div>
+            <div class="siakad-form-group">
+                <label>Server Key / Secret API Key (<code>PG_SERVER_KEY</code>)</label>
+                <input type="text" class="siakad-input" style="font-family:monospace;" value="<?= siakad_e($pgCfg['server_key'] !== '' ? $maskKey($pgCfg['server_key']) : 'Kosong (Menggunakan Sandbox Simulator Built-in)') ?>" readonly>
+            </div>
+            <div class="siakad-form-group full">
+                <label>Webhook Callback Token / Private Secret (<code>PG_WEBHOOK_SECRET</code>)</label>
+                <input type="text" class="siakad-input" style="font-family:monospace;" value="<?= siakad_e($pgCfg['webhook_secret'] !== '' ? $maskKey($pgCfg['webhook_secret']) : 'Kosong') ?>" readonly>
+            </div>
+            <div class="siakad-form-group full">
+                <label>Info Rekening Sekolah (<code>GSM_BANK_INFO</code> — Email &amp; Portal Orang Tua)</label>
+                <input type="text" class="siakad-input" value="<?= siakad_e($bankInfo) ?>" readonly>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -533,14 +532,6 @@ async function deleteTarif(id) {
     fd.append('action', 'delete_tarif'); fd.append('id', id); fd.append('csrf_token', window.SIAKAD_CSRF);
     const res = await siakadFetch('<?= BASE_URL ?>/dashboard/admin/gsm-tarif', { method: 'POST', body: fd });
     if (res.success) { Ilmuna.success('Terhapus', res.message); await siakadRefreshView(); }
-    else Ilmuna.error('Gagal', res.message);
-}
-async function saveGateway(e) {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    fd.append('action', 'save_gateway'); fd.append('csrf_token', window.SIAKAD_CSRF);
-    const res = await siakadFetch('<?= BASE_URL ?>/dashboard/admin/gsm-tarif', { method: 'POST', body: fd });
-    if (res.success) Ilmuna.success('Tersimpan', res.message);
     else Ilmuna.error('Gagal', res.message);
 }
 function openBeasiswaModal(sw) {

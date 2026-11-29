@@ -19,10 +19,12 @@ if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
 }
 
 try {
+    $pdo = getDBConnection();
+    $ssoCfg = siakad_get_sso_config($pdo);
     $client = new MargoOneSsoClient([
-        'sso_url'     => ILMUNA_SSO_URL,
-        'public_key'  => ILMUNA_SSO_PUBLIC_KEY,
-        'private_key' => ILMUNA_SSO_PRIVATE_KEY,
+        'sso_url'     => $ssoCfg['sso_url'],
+        'public_key'  => $ssoCfg['public_key'],
+        'private_key' => $ssoCfg['private_key'],
     ]);
     $ver = $client->handleLogoutWebhook();
     if (empty($ver['ok'])) {
@@ -30,8 +32,6 @@ try {
         echo json_encode(['success' => false, 'error' => $ver['code'], 'message' => $ver['message']]);
         exit;
     }
-
-    $pdo = getDBConnection();
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS margo_slo_revocations (
             id BIGINT AUTO_INCREMENT PRIMARY KEY,

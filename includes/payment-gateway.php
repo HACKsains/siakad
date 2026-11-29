@@ -14,16 +14,15 @@ if (!defined('BASE_PATH')) {
 }
 require_once BASE_PATH . '/includes/mail-engine.php';
 
-function siakad_pg_config(PDO $pdo): array {
-    $all = siakad_get_all_settings($pdo);
+function siakad_pg_config(?PDO $pdo = null): array {
     return [
-        'enabled'        => ($all['pg_enabled'] ?? '1') === '1',
-        'provider'       => strtolower(trim($all['pg_provider'] ?? 'midtrans')),
-        'mode'           => strtolower(trim($all['pg_mode'] ?? 'sandbox')),
-        'merchant_id'    => trim($all['pg_merchant_id'] ?? ''),
-        'client_key'     => trim($all['pg_client_key'] ?? ''),
-        'server_key'     => trim($all['pg_server_key'] ?? ''),
-        'webhook_secret' => trim($all['pg_webhook_secret'] ?? ''),
+        'enabled'        => defined('PG_ENABLED') ? (bool)PG_ENABLED : true,
+        'provider'       => strtolower(trim((string)(defined('PG_PROVIDER') ? PG_PROVIDER : 'midtrans'))),
+        'mode'           => strtolower(trim((string)(defined('PG_MODE') ? PG_MODE : 'sandbox'))),
+        'merchant_id'    => trim((string)(defined('PG_MERCHANT_ID') ? PG_MERCHANT_ID : '')),
+        'client_key'     => trim((string)(defined('PG_CLIENT_KEY') ? PG_CLIENT_KEY : '')),
+        'server_key'     => trim((string)(defined('PG_SERVER_KEY') ? PG_SERVER_KEY : '')),
+        'webhook_secret' => trim((string)(defined('PG_WEBHOOK_SECRET') ? PG_WEBHOOK_SECRET : '')),
     ];
 }
 

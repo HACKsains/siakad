@@ -12,7 +12,7 @@
 </IfModule>
 
 # Lewati auto_prepend Guardian Dome untuk API, Webhook, SSO Callback & Export
-<FilesMatch "^(sso-callback|sso-logout-webhook|logout|payment-webhook|payment-checkout|scan-attendance|print-late-slip|rfid-mapping|export-excel)\.php$">
+<FilesMatch "^(sso-callback|sso-logout|sso-logout-webhook|logout|payment-webhook|payment-checkout|scan-attendance|print-late-slip|rfid-mapping|export-excel)\.php$">
     <IfModule lsapi_module>
         php_value auto_prepend_file none
     </IfModule>

@@ -37,21 +37,22 @@ if (($_GET['msg'] ?? '') === 'logged_out') {
 if (isset($_GET['sso_login']) && defined('ILMUNA_SSO_ENABLED') && ILMUNA_SSO_ENABLED) {
     try {
         require_once __DIR__ . '/sdk/ilmuna-sso-client.php';
+        $ssoCfg  = siakad_get_sso_config($pdo);
         $currHost = strtolower((string)(parse_url(BASE_URL, PHP_URL_HOST) ?: 'localhost'));
         $isLocal  = ($currHost === 'localhost' || $currHost === '127.0.0.1');
         $ssoUrl   = ($isLocal && is_dir(dirname(__DIR__) . '/SSO'))
             ? ((strpos(BASE_URL, 'https://') === 0 ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/SSO')
-            : ILMUNA_SSO_URL;
+            : $ssoCfg['sso_url'];
         $redirectUri = $isLocal ? (BASE_URL . '/sso-callback.php') : (BASE_URL . '/sso-callback');
         $_SESSION['margo_sso_redirect_uri'] = $redirectUri;
         $_SESSION['margo_sso_resolved_url'] = $ssoUrl;
 
         $ssoClient = new MargoOneSsoClient([
             'sso_url'         => $ssoUrl,
-            'public_key'      => ILMUNA_SSO_PUBLIC_KEY,
-            'private_key'     => ILMUNA_SSO_PRIVATE_KEY,
-            'sig_mode'        => ILMUNA_SSO_SIG_MODE,
-            'rsa_private_pem' => ILMUNA_SSO_RSA_PRIVATE_PEM,
+            'public_key'      => $ssoCfg['public_key'],
+            'private_key'     => $ssoCfg['private_key'],
+            'sig_mode'        => $ssoCfg['sig_mode'],
+            'rsa_private_pem' => $ssoCfg['rsa_private_pem'],
             'redirect_uri'    => $redirectUri,
             'site_host'       => $isLocal ? 'siakad.ilmuna.my.id' : ($currHost ?: APP_DOMAIN),
             'ssl_verify'      => !$isLocal,

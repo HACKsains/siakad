@@ -141,6 +141,51 @@ if (!defined('ILMUNA_SSO_PRIVATE_KEY'))     define('ILMUNA_SSO_PRIVATE_KEY', 'sk
 if (!defined('ILMUNA_SSO_SIG_MODE'))        define('ILMUNA_SSO_SIG_MODE', 'HMAC-SHA256');
 if (!defined('ILMUNA_SSO_RSA_PRIVATE_PEM')) define('ILMUNA_SSO_RSA_PRIVATE_PEM', '');
 
+function siakad_get_sso_config(?PDO $pdo = null): array {
+    $pub  = ILMUNA_SSO_PUBLIC_KEY;
+    $priv = ILMUNA_SSO_PRIVATE_KEY;
+    $url  = ILMUNA_SSO_URL;
+    $mode = ILMUNA_SSO_SIG_MODE;
+    try {
+        if ($pdo === null && function_exists('getDBConnection')) {
+            $pdo = getDBConnection();
+        }
+        if ($pdo) {
+            $dbPub  = trim((string)siakad_get_setting($pdo, 'sso_public_key', ''));
+            $dbPriv = trim((string)siakad_get_setting($pdo, 'sso_private_key', ''));
+            $dbUrl  = trim((string)siakad_get_setting($pdo, 'sso_url', ''));
+            if ($dbPub !== '')  $pub  = $dbPub;
+            if ($dbPriv !== '') $priv = $dbPriv;
+            if ($dbUrl !== '')  $url  = $dbUrl;
+        }
+    } catch (Throwable $e) {}
+    return [
+        'sso_url'         => $url,
+        'public_key'      => $pub,
+        'private_key'     => $priv,
+        'sig_mode'        => $mode,
+        'rsa_private_pem' => ILMUNA_SSO_RSA_PRIVATE_PEM,
+    ];
+}
+
+// ==============================================================================
+// PENGATURAN PAYMENT GATEWAY & REKENING GSM (DISIMPAN DI CONFIG, BUKAN DATABASE)
+// ==============================================================================
+if (!defined('PG_ENABLED'))        define('PG_ENABLED', true);
+if (!defined('PG_PROVIDER'))       define('PG_PROVIDER', 'midtrans'); // midtrans | xendit | tripay | duitku
+if (!defined('PG_MODE'))           define('PG_MODE', 'sandbox');      // sandbox | production
+if (!defined('PG_MERCHANT_ID'))    define('PG_MERCHANT_ID', '');
+if (!defined('PG_CLIENT_KEY'))     define('PG_CLIENT_KEY', 'SB-Mid-server-o6UQaPsJ8Oamhc1DGLR~ANGk');
+if (!defined('PG_SERVER_KEY'))     define('PG_SERVER_KEY', '');       // Kosongkan di Sandbox untuk Simulator Built-in
+if (!defined('PG_WEBHOOK_SECRET')) define('PG_WEBHOOK_SECRET', '');
+if (!defined('GSM_BANK_INFO'))     define('GSM_BANK_INFO', 'BSI 7123456789 a.n. Bendahara GSM Ilmuna');
+
+function siakad_gsm_bank_info(): string {
+    return defined('GSM_BANK_INFO') && trim((string)GSM_BANK_INFO) !== ''
+        ? trim((string)GSM_BANK_INFO)
+        : 'BSI / Pembayaran Online Web SIAKAD';
+}
+
 // ==============================================================================
 // NOTIFIKASI GMAIL OTOMATIS (GOOGLE APPS SCRIPT RELAY + FALLBACK SMTP CPANEL)
 // ==============================================================================
