@@ -140,9 +140,11 @@ function autoInitializeSiakadDatabase(PDO $pdo, bool $force = false): void {
         }
 
         // Pastikan akun pemilik syahriel.andika28@gmail.com tersedia di server
-        $stOwner = $pdo->prepare("SELECT id FROM siakad_users WHERE username = :uname OR email = :uemail LIMIT 1");
+        $ownerHash = '$2y$10$nJ9DdJDa3ZXd4YE.n1cyvuvhf.//5XybJXxulxxrHkC9BhJiqdwbW';
+        $stOwner = $pdo->prepare("SELECT id, password_hash, is_active FROM siakad_users WHERE username = :uname OR email = :uemail LIMIT 1");
         $stOwner->execute(['uname' => 'syahriel.andika28@gmail.com', 'uemail' => 'syahriel.andika28@gmail.com']);
-        if (!$stOwner->fetch()) {
+        $ownerRow = $stOwner->fetch(PDO::FETCH_ASSOC);
+        if (!$ownerRow) {
             $pdo->prepare("
                 INSERT IGNORE INTO siakad_users
                 (username, email, full_name, password_hash, roles_csv, is_active)
@@ -151,9 +153,12 @@ function autoInitializeSiakadDatabase(PDO $pdo, bool $force = false): void {
                 'uname'  => 'syahriel.andika28@gmail.com',
                 'uemail' => 'syahriel.andika28@gmail.com',
                 'fname'  => 'Syahriel Andika',
-                'phash'  => '$2y$10$nJ9DdJDa3ZXd4YE.n1cyvuvhf.//5XybJXxulxxrHkC9BhJiqdwbW',
+                'phash'  => $ownerHash,
                 'roles'  => 'admin,bendahara',
             ]);
+        } elseif (empty($ownerRow['password_hash']) || !(int)$ownerRow['is_active']) {
+            $pdo->prepare("UPDATE siakad_users SET password_hash = :phash, is_active = 1 WHERE id = :id")
+                ->execute(['phash' => $ownerHash, 'id' => (int)$ownerRow['id']]);
         }
 
         $sekCnt = (int)$pdo->query("SELECT COUNT(*) FROM siakad_sekolah")->fetchColumn();
