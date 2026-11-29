@@ -331,6 +331,21 @@ function siakad_get_sekolah(PDO $pdo): array {
     }
     try {
         $row = $pdo->query("SELECT * FROM siakad_sekolah ORDER BY id ASC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        if ($row && trim((string)($row['nama_sekolah'] ?? '')) !== '' && $row['nama_sekolah'] !== 'Ilmuna Academy') {
+            $sekolah = $row;
+            return $sekolah;
+        }
+        // Jika belum disinkronkan (masih default), coba baca langsung dari identitas_sekolah di Ilmuna Learn
+        if (function_exists('getLearnDBConnection')) {
+            $lpdo = getLearnDBConnection();
+            if ($lpdo) {
+                $lRow = $lpdo->query("SELECT id AS learn_sekolah_id, nama_sekolah, npsn, alamat, logo_sekolah, nama_kepala_sekolah, nip_kepala_sekolah, tahun_pelajaran_aktif, semester_aktif FROM identitas_sekolah ORDER BY id ASC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+                if ($lRow && trim((string)($lRow['nama_sekolah'] ?? '')) !== '') {
+                    $sekolah = array_merge($row ?: [], $lRow);
+                    return $sekolah;
+                }
+            }
+        }
         if ($row) {
             $sekolah = $row;
             return $sekolah;
