@@ -141,7 +141,7 @@ function autoInitializeSiakadDatabase(PDO $pdo, bool $force = false): void {
 
         // Pastikan akun pemilik syahriel.andika28@gmail.com tersedia di server
         $ownerHash = '$2y$10$nJ9DdJDa3ZXd4YE.n1cyvuvhf.//5XybJXxulxxrHkC9BhJiqdwbW';
-        $stOwner = $pdo->prepare("SELECT id, password_hash, is_active FROM siakad_users WHERE username = :uname OR email = :uemail LIMIT 1");
+        $stOwner = $pdo->prepare("SELECT id, password_hash, roles_csv, is_active FROM siakad_users WHERE username = :uname OR email = :uemail LIMIT 1");
         $stOwner->execute(['uname' => 'syahriel.andika28@gmail.com', 'uemail' => 'syahriel.andika28@gmail.com']);
         $ownerRow = $stOwner->fetch(PDO::FETCH_ASSOC);
         if (!$ownerRow) {
@@ -156,8 +156,8 @@ function autoInitializeSiakadDatabase(PDO $pdo, bool $force = false): void {
                 'phash'  => $ownerHash,
                 'roles'  => 'admin,bendahara,orang_tua',
             ]);
-        } elseif (empty($ownerRow['password_hash']) || !(int)$ownerRow['is_active']) {
-            $pdo->prepare("UPDATE siakad_users SET password_hash = :phash, roles_csv = 'admin,bendahara,orang_tua', is_active = 1 WHERE id = :id")
+        } elseif (empty($ownerRow['password_hash']) || !(int)$ownerRow['is_active'] || strpos((string)($ownerRow['roles_csv'] ?? ''), 'orang_tua') === false) {
+            $pdo->prepare("UPDATE siakad_users SET password_hash = COALESCE(NULLIF(password_hash, ''), :phash), roles_csv = 'admin,bendahara,orang_tua', is_active = 1 WHERE id = :id")
                 ->execute(['phash' => $ownerHash, 'id' => (int)$ownerRow['id']]);
         }
 
