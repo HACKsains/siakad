@@ -139,6 +139,23 @@ function autoInitializeSiakadDatabase(PDO $pdo, bool $force = false): void {
             ]);
         }
 
+        // Pastikan akun pemilik syahriel.andika28@gmail.com tersedia di server
+        $stOwner = $pdo->prepare("SELECT id FROM siakad_users WHERE username = :uname OR email = :uemail LIMIT 1");
+        $stOwner->execute(['uname' => 'syahriel.andika28@gmail.com', 'uemail' => 'syahriel.andika28@gmail.com']);
+        if (!$stOwner->fetch()) {
+            $pdo->prepare("
+                INSERT IGNORE INTO siakad_users
+                (username, email, full_name, password_hash, roles_csv, is_active)
+                VALUES (:uname, :uemail, :fname, :phash, :roles, 1)
+            ")->execute([
+                'uname'  => 'syahriel.andika28@gmail.com',
+                'uemail' => 'syahriel.andika28@gmail.com',
+                'fname'  => 'Syahriel Andika',
+                'phash'  => '$2y$10$nJ9DdJDa3ZXd4YE.n1cyvuvhf.//5XybJXxulxxrHkC9BhJiqdwbW',
+                'roles'  => 'admin,bendahara',
+            ]);
+        }
+
         $sekCnt = (int)$pdo->query("SELECT COUNT(*) FROM siakad_sekolah")->fetchColumn();
         if ($sekCnt === 0) {
             $pdo->exec("
