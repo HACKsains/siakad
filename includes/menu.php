@@ -5,7 +5,7 @@
  * ==============================================================================
  * Empat Peran Resmi SIAKAD (Tupoksi Terpisah Tegas):
  *   1. admin      : Pengelolaan Akademik, Kiosk Presensi, RFID, Kartu Pelajar, Buku Induk, E-Rapor & Sinkron LMS (Tanpa Pembayaran GSM)
- *   2. bendahara  : Murni Keuangan GSM (Monitoring & Tagihan GSM, Tarif GSM & Gateway, Buku Mutasi Kas GSM)
+ *   2. bendahara  : Murni Keuangan GSM (Monitoring & Tagihan GSM, Tarif GSM & Beasiswa, Buku Mutasi Kas GSM)
  *   3. guru_bk    : Murni Ke-BK-an (Kedisiplinan, Keterlambatan & Pembinaan BK + Matrix Absensi & Perizinan Siswa)
  *   4. orang_tua  : Murni Portal Orang Tua / Wali (Tagihan & Mutasi GSM, Absensi Harian Anak, Nilai & E-Rapor Anak)
  * ==============================================================================
@@ -118,9 +118,9 @@ $sidebarMenus = [
         ],
         [
             'type'  => 'item',
-            'label' => 'Tarif GSM & Gateway',
+            'label' => 'Tarif GSM & Beasiswa',
             'href'  => BASE_URL . '/dashboard/admin/gsm-tarif',
-            'icon'  => 'solar:card-transfer-bold',
+            'icon'  => 'solar:tag-price-bold',
             'route' => 'gsm-tarif',
         ],
         [

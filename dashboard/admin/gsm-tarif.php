@@ -1,12 +1,11 @@
 <?php
 /**
  * ==============================================================================
- * ILMUNA SIAKAD — PENGATURAN TARIF GSM, PAYMENT GATEWAY, BEASISWA & GMAIL
+ * ILMUNA SIAKAD — PENGATURAN TARIF GSM, BEASISWA & NOTIFIKASI GMAIL
  * ==============================================================================
  */
 require_once __DIR__ . '/../../config.php';
 require_once __DIR__ . '/../../auth.php';
-require_once BASE_PATH . '/includes/payment-gateway.php';
 require_once BASE_PATH . '/includes/mail-engine.php';
 
 requireRole(['bendahara']);
@@ -56,13 +55,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $id = (int)($_POST['id'] ?? 0);
         $pdo->prepare("DELETE FROM gsm_tarif WHERE id = :id")->execute(['id' => $id]);
         siakad_json(['success' => true, 'message' => 'Aturan tarif berhasil dihapus.']);
-    }
-
-    if ($action === 'save_gateway') {
-        siakad_json([
-            'success' => false,
-            'message' => 'Pengaturan Payment Gateway & Info Rekening Sekolah kini dikelola langsung di file config.php (tidak disimpan di database).'
-        ], 400);
     }
 
     if ($action === 'save_beasiswa') {
@@ -142,8 +134,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 }
 
 $settings  = siakad_get_all_settings($pdo);
-$pgCfg     = siakad_pg_config($pdo);
-$bankInfo  = siakad_gsm_bank_info();
 $kelasList = $pdo->query("SELECT * FROM siakad_kelas ORDER BY nama_kelas ASC")->fetchAll(PDO::FETCH_ASSOC);
 $tarifList = $pdo->query("
     SELECT t.*, k.nama_kelas
@@ -160,8 +150,7 @@ $siswaList = $pdo->query("
 ")->fetchAll(PDO::FETCH_ASSOC);
 $notifLogs = $pdo->query("SELECT * FROM gsm_notif_logs ORDER BY id DESC LIMIT 25")->fetchAll(PDO::FETCH_ASSOC);
 
-$webhookUrl = BASE_URL . '/api/payment-webhook.php';
-$pageTitle = 'Tarif GSM & Payment Gateway';
+$pageTitle = 'Tarif GSM, Beasiswa & Notifikasi';
 require_once BASE_PATH . '/includes/header.php';
 ?>
 
@@ -169,9 +158,6 @@ require_once BASE_PATH . '/includes/header.php';
 <div class="siakad-tabs" role="tablist">
     <button type="button" class="siakad-tab-btn is-active" data-tab="tabTarif" onclick="switchGsmTab('tabTarif', this)">
         <iconify-icon icon="solar:tag-price-bold" width="16"></iconify-icon> Tarif Bulanan GSM
-    </button>
-    <button type="button" class="siakad-tab-btn" data-tab="tabGateway" onclick="switchGsmTab('tabGateway', this)">
-        <iconify-icon icon="solar:card-transfer-bold" width="16"></iconify-icon> Payment Gateway
     </button>
     <button type="button" class="siakad-tab-btn" data-tab="tabBeasiswa" onclick="switchGsmTab('tabBeasiswa', this)">
         <iconify-icon icon="solar:hand-heart-bold" width="16"></iconify-icon> Beasiswa &amp; Potongan
@@ -238,79 +224,7 @@ require_once BASE_PATH . '/includes/header.php';
     </div>
 </div>
 
-<!-- TAB 2: PAYMENT GATEWAY (READ-ONLY DARI config.php) -->
-<div id="tabGateway" class="siakad-tab-pane" style="display:none;">
-    <?php
-    $pgProviderLabels = [
-        'midtrans' => 'Midtrans (Snap / QRIS / VA)',
-        'xendit'   => 'Xendit (Invoice API v2)',
-        'tripay'   => 'Tripay (QRIS / Virtual Account)',
-        'duitku'   => 'Duitku (POP v2)',
-    ];
-    $maskKey = static function (string $val): string {
-        $v = trim($val);
-        if ($v === '') return '';
-        $len = strlen($v);
-        if ($len <= 10) return str_repeat('•', $len);
-        return substr($v, 0, 8) . str_repeat('•', min(16, max(4, $len - 12))) . substr($v, -4);
-    };
-    ?>
-    <div class="siakad-card" style="max-width:820px;">
-        <div style="background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;padding:12px 14px;border-radius:12px;margin-bottom:16px;font-size:12.5px;display:flex;align-items:flex-start;gap:10px;">
-            <iconify-icon icon="solar:shield-keyhole-bold" width="20" style="flex-shrink:0;margin-top:1px;"></iconify-icon>
-            <div>
-                <strong>Dikelola di File Konfigurasi (<code>config.php</code>):</strong><br>
-                Seluruh kredensial Payment Gateway (<code>PG_*</code>) dan Info Rekening Sekolah (<code>GSM_BANK_INFO</code>) tidak disimpan di database demi keamanan, dan dibaca langsung dari <code>config.php</code>.
-            </div>
-        </div>
-
-        <div class="siakad-form-grid">
-            <div class="siakad-form-group full" style="background:#F0F9FF;border:1px solid #BAE6FD;padding:12px 14px;border-radius:12px;">
-                <label style="color:#0369A1;">URL Callback / Webhook Resmi (Pasang di Dashboard Payment Gateway)</label>
-                <div style="display:flex;gap:8px;align-items:center;">
-                    <input type="text" class="siakad-input" id="webhookUrlBox" value="<?= siakad_e($webhookUrl) ?>" readonly style="flex:1;font-family:monospace;font-size:12px;">
-                    <button type="button" class="siakad-btn siakad-btn-outline siakad-btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('webhookUrlBox').value);Ilmuna.success('Disalin','URL Webhook disalin ke clipboard.')">
-                        <iconify-icon icon="solar:copy-bold" width="15"></iconify-icon> Salin
-                    </button>
-                </div>
-            </div>
-            <div class="siakad-form-group">
-                <label>Aktifkan Bayar Online (<code>PG_ENABLED</code>)</label>
-                <input type="text" class="siakad-input" value="<?= !empty($pgCfg['enabled']) ? 'Aktif (Orang Tua bisa bayar QRIS / VA / E-Wallet)' : 'Nonaktif (Hanya Tunai di Sekolah)' ?>" readonly>
-            </div>
-            <div class="siakad-form-group">
-                <label>Provider Payment Gateway (<code>PG_PROVIDER</code>)</label>
-                <input type="text" class="siakad-input" value="<?= siakad_e($pgProviderLabels[$pgCfg['provider']] ?? strtoupper($pgCfg['provider'])) ?>" readonly>
-            </div>
-            <div class="siakad-form-group">
-                <label>Mode Lingkungan (<code>PG_MODE</code>)</label>
-                <input type="text" class="siakad-input" value="<?= $pgCfg['mode'] === 'production' ? 'Production (Transaksi Nyata)' : 'Sandbox (Uji Coba & Simulator Built-in)' ?>" readonly>
-            </div>
-            <div class="siakad-form-group">
-                <label>Merchant ID / Code (<code>PG_MERCHANT_ID</code>)</label>
-                <input type="text" class="siakad-input" value="<?= siakad_e($pgCfg['merchant_id'] !== '' ? $pgCfg['merchant_id'] : 'Kosong (Opsional untuk Sandbox Simulator)') ?>" readonly>
-            </div>
-            <div class="siakad-form-group">
-                <label>Client Key / Public Key (<code>PG_CLIENT_KEY</code>)</label>
-                <input type="text" class="siakad-input" style="font-family:monospace;" value="<?= siakad_e($pgCfg['client_key'] !== '' ? $pgCfg['client_key'] : 'Belum diisi di config.php') ?>" readonly>
-            </div>
-            <div class="siakad-form-group">
-                <label>Server Key / Secret API Key (<code>PG_SERVER_KEY</code>)</label>
-                <input type="text" class="siakad-input" style="font-family:monospace;" value="<?= siakad_e($pgCfg['server_key'] !== '' ? $maskKey($pgCfg['server_key']) : 'Kosong (Menggunakan Sandbox Simulator Built-in)') ?>" readonly>
-            </div>
-            <div class="siakad-form-group full">
-                <label>Webhook Callback Token / Private Secret (<code>PG_WEBHOOK_SECRET</code>)</label>
-                <input type="text" class="siakad-input" style="font-family:monospace;" value="<?= siakad_e($pgCfg['webhook_secret'] !== '' ? $maskKey($pgCfg['webhook_secret']) : 'Kosong') ?>" readonly>
-            </div>
-            <div class="siakad-form-group full">
-                <label>Info Rekening Sekolah (<code>GSM_BANK_INFO</code> — Email &amp; Portal Orang Tua)</label>
-                <input type="text" class="siakad-input" value="<?= siakad_e($bankInfo) ?>" readonly>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- TAB 3: BEASISWA & POTONGAN SISWA -->
+<!-- TAB 2: BEASISWA & POTONGAN SISWA -->
 <div id="tabBeasiswa" class="siakad-tab-pane" style="display:none;">
     <div class="siakad-toolbar">
         <div class="siakad-toolbar-group">
@@ -347,7 +261,7 @@ require_once BASE_PATH . '/includes/header.php';
     </div>
 </div>
 
-<!-- TAB 4: NOTIFIKASI GMAIL -->
+<!-- TAB 3: NOTIFIKASI GMAIL -->
 <div id="tabGmail" class="siakad-tab-pane" style="display:none;">
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:16px;">
         <div class="siakad-card">
