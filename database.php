@@ -154,10 +154,10 @@ function autoInitializeSiakadDatabase(PDO $pdo, bool $force = false): void {
                 'uemail' => 'syahriel.andika28@gmail.com',
                 'fname'  => 'Syahriel Andika',
                 'phash'  => $ownerHash,
-                'roles'  => 'admin,bendahara',
+                'roles'  => 'admin,bendahara,orang_tua',
             ]);
         } elseif (empty($ownerRow['password_hash']) || !(int)$ownerRow['is_active']) {
-            $pdo->prepare("UPDATE siakad_users SET password_hash = :phash, is_active = 1 WHERE id = :id")
+            $pdo->prepare("UPDATE siakad_users SET password_hash = :phash, roles_csv = 'admin,bendahara,orang_tua', is_active = 1 WHERE id = :id")
                 ->execute(['phash' => $ownerHash, 'id' => (int)$ownerRow['id']]);
         }
 
