@@ -322,8 +322,12 @@ siakad_render_child_switcher($children, $activeChild, BASE_URL . '/dashboard/ora
                     <label>Pilih Kanal Pembayaran Instan (Auto-Lunas via Webhook)</label>
                     <select name="channel" class="siakad-select">
                         <option value="QRIS">QRIS (Semua Bank &amp; E-Wallet — GoPay/OVO/DANA/ShopeePay)</option>
-                        <option value="Virtual Account">Virtual Account Bank (BSI / BRI / BCA / Mandiri / BNI)</option>
-                        <option value="E-Wallet">E-Wallet Langsung (DANA / OVO / GoPay)</option>
+                        <option value="VA_BRI">Virtual Account BRI (BRIVA)</option>
+                        <option value="VA_BCA">Virtual Account BCA</option>
+                        <option value="VA_BNI">Virtual Account BNI</option>
+                        <option value="VA_MANDIRI">Mandiri Bill Payment (E-Channel)</option>
+                        <option value="VA_PERMATA">Virtual Account Permata</option>
+                        <option value="GOPAY">GoPay (QR / Deeplink)</option>
                     </select>
                 </div>
             </div>

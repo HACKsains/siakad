@@ -295,7 +295,16 @@ function siakad_pg_create_invoice(PDO $pdo, array $tagihan, array $siswa, ?array
     $custName   = trim((string)($ortu['nama_ayah'] ?? $ortu['nama_ibu'] ?? $ortu['nama_wali'] ?? ('Wali ' . $siswa['nama_lengkap'])));
     $custPhone  = trim((string)($ortu['no_hp_ayah'] ?? $ortu['no_hp_ibu'] ?? $siswa['no_hp'] ?? '081200000000'));
 
-    $metodeEnum = in_array($channel, ['QRIS', 'Virtual Account', 'E-Wallet', 'Payment Gateway'], true) ? $channel : 'Payment Gateway';
+    $chUpper = strtoupper(trim($channel));
+    if (in_array($chUpper, ['QRIS'], true)) {
+        $metodeEnum = 'QRIS';
+    } elseif (strpos($chUpper, 'VA') !== false || in_array($chUpper, ['VIRTUAL ACCOUNT', 'BCA', 'BNI', 'BRI', 'MANDIRI', 'PERMATA', 'CIMB'], true)) {
+        $metodeEnum = 'Virtual Account';
+    } elseif (in_array($chUpper, ['E-WALLET', 'EWALLET', 'GOPAY', 'SHOPEEPAY', 'DANA', 'OVO'], true)) {
+        $metodeEnum = 'E-Wallet';
+    } else {
+        $metodeEnum = 'Payment Gateway';
+    }
 
     $paymentUrl  = '';
     $gatewayRef  = '';
@@ -306,20 +315,51 @@ function siakad_pg_create_invoice(PDO $pdo, array $tagihan, array $siswa, ?array
     if ($cfg['server_key'] !== '' && function_exists('curl_init')) {
         if ($provider === 'midtrans') {
             $endpoint = ($mode === 'production')
-                ? 'https://app.midtrans.com/snap/v1/transactions'
-                : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
-            $body = json_encode([
+                ? 'https://api.midtrans.com/v2/charge'
+                : 'https://api.sandbox.midtrans.com/v2/charge';
+
+            $chargePayload = [
                 'transaction_details' => ['order_id' => $orderId, 'gross_amount' => $amount],
                 'item_details'        => [['id' => $tagihan['kode_tagihan'], 'price' => $amount, 'quantity' => 1, 'name' => substr($itemName, 0, 50)]],
                 'customer_details'    => ['first_name' => $custName, 'email' => $custEmail, 'phone' => $custPhone],
-                'callbacks'           => ['finish' => BASE_URL . '/dashboard/orang-tua?pg_finish=1'],
-            ]);
+            ];
+
+            if ($chUpper === 'VA_BCA' || $chUpper === 'BCA') {
+                $chargePayload['payment_type']  = 'bank_transfer';
+                $chargePayload['bank_transfer'] = ['bank' => 'bca'];
+            } elseif ($chUpper === 'VA_BNI' || $chUpper === 'BNI') {
+                $chargePayload['payment_type']  = 'bank_transfer';
+                $chargePayload['bank_transfer'] = ['bank' => 'bni'];
+            } elseif ($chUpper === 'VA_BRI' || $chUpper === 'BRI' || $chUpper === 'VIRTUAL ACCOUNT') {
+                $chargePayload['payment_type']  = 'bank_transfer';
+                $chargePayload['bank_transfer'] = ['bank' => 'bri'];
+            } elseif ($chUpper === 'VA_PERMATA' || $chUpper === 'PERMATA') {
+                $chargePayload['payment_type']  = 'bank_transfer';
+                $chargePayload['bank_transfer'] = ['bank' => 'permata'];
+            } elseif ($chUpper === 'VA_CIMB' || $chUpper === 'CIMB') {
+                $chargePayload['payment_type']  = 'bank_transfer';
+                $chargePayload['bank_transfer'] = ['bank' => 'cimb'];
+            } elseif ($chUpper === 'VA_MANDIRI' || $chUpper === 'MANDIRI') {
+                $chargePayload['payment_type'] = 'echannel';
+                $chargePayload['echannel']     = ['bill_info1' => 'Pembayaran GSM', 'bill_info2' => substr($bulanLabel, 0, 30)];
+            } elseif ($chUpper === 'GOPAY' || $chUpper === 'E-WALLET' || $chUpper === 'EWALLET') {
+                $chargePayload['payment_type'] = 'gopay';
+                $chargePayload['gopay']        = ['enable_callback' => true, 'callback_url' => BASE_URL . '/dashboard/orang-tua?pg_finish=1'];
+            } elseif ($chUpper === 'SHOPEEPAY') {
+                $chargePayload['payment_type'] = 'shopeepay';
+                $chargePayload['shopeepay']    = ['callback_url' => BASE_URL . '/dashboard/orang-tua?pg_finish=1'];
+            } else {
+                $chargePayload['payment_type'] = 'qris';
+                $chargePayload['qris']         = ['acquirer' => 'gopay'];
+            }
+
+            $body = json_encode($chargePayload);
             $ch = curl_init($endpoint);
             curl_setopt_array($ch, [
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_POST           => true,
                 CURLOPT_POSTFIELDS     => $body,
-                CURLOPT_TIMEOUT        => 15,
+                CURLOPT_TIMEOUT        => 20,
                 CURLOPT_SSL_VERIFYPEER => false,
                 CURLOPT_HTTPHEADER     => [
                     'Accept: application/json',
@@ -331,10 +371,30 @@ function siakad_pg_create_invoice(PDO $pdo, array $tagihan, array $siswa, ?array
             $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
             curl_close($ch);
             $dec = is_string($res) ? json_decode($res, true) : null;
-            if ($code >= 200 && $code < 300 && (!empty($dec['token']) || !empty($dec['redirect_url']))) {
+            $midCode = (string)($dec['status_code'] ?? '');
+            if ($code >= 200 && $code < 300 && is_array($dec) && in_array($midCode, ['200', '201'], true)) {
                 $paymentUrl  = BASE_URL . '/api/payment-checkout.php?sim_order=' . urlencode($orderId);
-                $gatewayRef  = (string)($dec['token'] ?? $orderId);
                 $rawResponse = $dec;
+                if (!empty($dec['va_numbers'][0]['va_number'])) {
+                    $gatewayRef = (string)$dec['va_numbers'][0]['va_number'];
+                } elseif (!empty($dec['permata_va_number'])) {
+                    $gatewayRef = (string)$dec['permata_va_number'];
+                } elseif (!empty($dec['bill_key'])) {
+                    $gatewayRef = (string)(($dec['biller_code'] ?? '') . '-' . $dec['bill_key']);
+                } else {
+                    $gatewayRef = (string)($dec['transaction_id'] ?? $orderId);
+                }
+                if (!empty($dec['expiry_time'])) {
+                    $tsExp = strtotime((string)$dec['expiry_time']);
+                    if ($tsExp !== false) {
+                        $expiredAt = date('Y-m-d H:i:s', $tsExp);
+                    }
+                }
+            } else {
+                $errMsg = is_array($dec) && !empty($dec['status_message'])
+                    ? (string)$dec['status_message']
+                    : ('Gagal menghubungi Midtrans Core API (HTTP ' . $code . ')');
+                return ['success' => false, 'message' => 'Midtrans: ' . $errMsg];
             }
         } elseif ($provider === 'xendit') {
             $body = json_encode([
