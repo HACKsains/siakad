@@ -62,6 +62,11 @@ if (!siakad_pg_verify_webhook($pdo, $provider, $rawBody, $headers, $payload)) {
     siakad_json(['success' => false, 'code' => 'INVALID_SIGNATURE', 'message' => 'Signature webhook Payment Gateway tidak valid.'], 401);
 }
 
+// 1b. Handle Midtrans "Test notification URL" (order_id: payment_notif_test_*)
+if (strpos($orderId, 'payment_notif_test_') === 0) {
+    siakad_json(['success' => true, 'code' => 'WEBHOOK_TEST_OK', 'message' => 'Test notification Midtrans diterima dengan signature valid.']);
+}
+
 // 2. Cari transaksi berdasarkan gateway_order_id
 $stPay = $pdo->prepare("SELECT * FROM gsm_pembayaran WHERE gateway_order_id = :oid LIMIT 1");
 $stPay->execute(['oid' => $orderId]);
