@@ -540,22 +540,15 @@ siakad_render_child_switcher($children, $activeChild, BASE_URL . '/dashboard/ora
                     </div>
                 </div>
 
-                <!-- PANEL FORM CASH / MANUAL -->
+                <!-- PANEL FORM CASH / TUNAI -->
                 <div id="panelModeCash" class="<?= $pgCfg['enabled'] ? 'is-hidden' : '' ?>">
-                    <div class="pay-info-box cash">
-                        <strong>Pembayaran Cash / Manual:</strong> Bayar tunai langsung di loket Bendahara <strong><?= siakad_e($sekolah['nama_sekolah'] ?? APP_NAME) ?></strong><?= $bankInfo !== '' ? (' atau transfer ke rekening <strong>' . siakad_e($bankInfo) . '</strong>') : '' ?>.
-                    </div>
                     <div class="siakad-form-group" style="margin-bottom:10px;">
-                        <label>Nama Pembayar / Pengirim</label>
+                        <label>Nama Pembayar</label>
                         <input type="text" name="nama_pengirim" id="cash_nama_pengirim" class="siakad-input" value="<?= siakad_e($user['full_name']) ?>">
                     </div>
-                    <div class="siakad-form-group" style="margin-bottom:10px;">
-                        <label>Keterangan / Bank Asal <small style="color:#64748B;">(Opsional)</small></label>
-                        <input type="text" name="bank_asal" id="cash_bank_asal" class="siakad-input" placeholder="Contoh: Tunai di Loket Bendahara / Transfer BRI">
-                    </div>
                     <div class="siakad-form-group">
-                        <label>Unggah Bukti Bayar / Transfer <small style="color:#64748B;">(Opsional — JPG/PNG/WEBP/PDF, maks. 3 MB)</small></label>
-                        <input type="file" name="bukti_file" id="cash_bukti_file" class="siakad-input" accept=".jpg,.jpeg,.png,.webp,.pdf">
+                        <label>Keterangan <small style="color:#64748B;">(Opsional)</small></label>
+                        <input type="text" name="bank_asal" id="cash_bank_asal" class="siakad-input" placeholder="Contoh: Bayar tunai di loket Bendahara">
                     </div>
                 </div>
             </div>
@@ -635,7 +628,7 @@ async function submitPayMethod(e) {
         const fd = new FormData(e.target);
         fd.append('action', 'pay_cash');
         fd.append('csrf_token', window.SIAKAD_CSRF);
-        const res = await siakadFetch('<?= BASE_URL ?>/dashboard/orang-tua', { method: 'POST', body: fd });
+        const res = await siakadFetch('<?= BASE_URL ?>/dashboard/orang-tua/', { method: 'POST', body: fd });
         if (res.success) {
             Ilmuna.success('Berhasil', res.message);
             closeIlmunaModal('modalPayMethod');
