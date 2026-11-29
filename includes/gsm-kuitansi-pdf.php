@@ -92,15 +92,49 @@ if (class_exists('QRCode') && function_exists('imagepng')) {
 }
 
 $bulanLabel = siakad_bulan_indo((int)$row['bulan_angka']) . ' ' . (int)$row['tahun_tagihan'];
+$isStruk    = strtolower(trim((string)($_GET['format'] ?? ''))) === 'struk';
 ?>
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kuitansi GSM — <?= siakad_e($row['kode_transaksi']) ?></title>
+    <title><?= $isStruk ? 'Struk Pembayaran GSM' : 'Kuitansi GSM' ?> — <?= siakad_e($row['kode_transaksi']) ?></title>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        <?php if ($isStruk): ?>
+        @page { size: 80mm auto; margin: 4mm; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Plus Jakarta Sans', monospace, sans-serif; background: #F1F5F9; padding: 18px; color: #0F1D2F; }
+        .no-print { max-width: 340px; margin: 0 auto 12px; display: flex; flex-direction: column; gap: 8px; }
+        .btn-p { padding: 9px 14px; border-radius: 10px; border: none; font-weight: 700; cursor: pointer; font-family: inherit; text-align: center; font-size: 12.5px; text-decoration: none; display: inline-block; }
+        .btn-primary { background: linear-gradient(135deg, #1D3B5E, #0D7A87); color: #FFF; }
+        .btn-back { background: #FFF; border: 1px solid #CBD5E1; color: #334155; }
+        .struk {
+            max-width: 320px; margin: 0 auto; background: #FFF; padding: 16px 14px;
+            border: 1px dashed #94A3B8; border-radius: 8px; box-shadow: 0 8px 24px rgba(15,29,47,0.08);
+            font-size: 12px; line-height: 1.5;
+        }
+        .struk-head { text-align: center; border-bottom: 1.5px dashed #1D3B5E; padding-bottom: 10px; margin-bottom: 10px; }
+        .struk-head h1 { font-family: 'Outfit', sans-serif; font-size: 14px; font-weight: 800; color: #1D3B5E; }
+        .struk-head p { font-size: 10.5px; color: #475569; }
+        .struk-row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
+        .struk-row span:first-child { color: #64748B; }
+        .struk-row span:last-child { font-weight: 700; text-align: right; }
+        .struk-total {
+            margin: 10px 0; padding: 8px 10px; border-top: 1.5px dashed #1D3B5E; border-bottom: 1.5px dashed #1D3B5E;
+            display: flex; justify-content: space-between; align-items: center;
+            font-family: 'Outfit', sans-serif; font-size: 15px; font-weight: 900; color: #1D3B5E;
+        }
+        .struk-qr { text-align: center; margin-top: 10px; }
+        .struk-qr img { width: 96px; height: 96px; border: 1px solid #E2E8F0; padding: 3px; border-radius: 6px; }
+        .struk-foot { text-align: center; font-size: 10.5px; color: #475569; margin-top: 10px; padding-top: 8px; border-top: 1px dashed #CBD5E1; }
+        @media print {
+            body { background: #FFF; padding: 0; }
+            .no-print { display: none !important; }
+            .struk { border: none; box-shadow: none; max-width: 100%; width: 100%; padding: 0; }
+        }
+        <?php else: ?>
         @page { size: A5 landscape; margin: 8mm; }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: 'Plus Jakarta Sans', sans-serif; background: #F1F5F9; padding: 20px; color: #0F1D2F; }
@@ -151,12 +185,53 @@ $bulanLabel = siakad_bulan_indo((int)$row['bulan_angka']) . ' ' . (int)$row['tah
             .no-print { display: none !important; }
             .receipt { box-shadow: none; border-radius: 8px; }
         }
+        <?php endif; ?>
     </style>
 </head>
 <body>
+    <?php if ($isStruk): ?>
+    <div class="no-print">
+        <div style="display:flex;gap:8px;justify-content:space-between;">
+            <a href="javascript:history.back()" class="btn-p btn-back">&larr; Kembali</a>
+            <a href="<?= BASE_URL ?>/includes/gsm-kuitansi-pdf.php?id_pembayaran=<?= (int)$row['id'] ?>" class="btn-p btn-back">Tampilan Kuitansi A5</a>
+        </div>
+        <button type="button" class="btn-p btn-primary" onclick="window.print()">Cetak Struk Sekarang</button>
+    </div>
+    <div class="struk">
+        <div class="struk-head">
+            <h1><?= siakad_e($sekolah['nama_sekolah']) ?></h1>
+            <p><?= siakad_e($sekolah['alamat'] ?: 'Ilmuna SIAKAD') ?></p>
+            <p style="font-weight:800;color:#0D7A87;margin-top:4px;">STRUK PEMBAYARAN GSM</p>
+        </div>
+        <div class="struk-row"><span>No. Trx</span><span style="font-family:monospace;"><?= siakad_e($row['kode_transaksi']) ?></span></div>
+        <?php if (!empty($row['kode_mutasi'])): ?>
+        <div class="struk-row"><span>No. Mutasi</span><span style="font-family:monospace;"><?= siakad_e($row['kode_mutasi']) ?></span></div>
+        <?php endif; ?>
+        <div class="struk-row"><span>Tanggal</span><span><?= date('d/m/Y H:i', strtotime($row['verified_at'] ?: $row['tanggal_bayar'])) ?></span></div>
+        <div class="struk-row"><span>Siswa</span><span><?= siakad_e($row['nama_lengkap']) ?></span></div>
+        <div class="struk-row"><span>NIS / Kelas</span><span><?= siakad_e($row['nis']) ?> · <?= siakad_e($row['nama_kelas'] ?: '-') ?></span></div>
+        <div class="struk-row"><span>Bulan GSM</span><span><?= siakad_e($bulanLabel) ?></span></div>
+        <div class="struk-row"><span>Metode</span><span><?= siakad_e($row['metode_bayar']) ?></span></div>
+        <div class="struk-row"><span>Status</span><span style="color:#059669;">LUNAS</span></div>
+        <div class="struk-total">
+            <span>TOTAL BAYAR</span>
+            <span><?= siakad_format_rupiah($row['nominal_bayar']) ?></span>
+        </div>
+        <?php if ($qrDataUri !== ''): ?>
+        <div class="struk-qr">
+            <img src="<?= $qrDataUri ?>" alt="QR Struk">
+        </div>
+        <?php endif; ?>
+        <div class="struk-foot">
+            Petugas: <strong><?= siakad_e($row['dicatat_oleh'] ?: 'Bendahara GSM') ?></strong><br>
+            Terima kasih — Simpan struk ini sebagai bukti sah.
+        </div>
+    </div>
+    <?php else: ?>
     <div class="no-print">
         <a href="javascript:history.back()" class="btn-p btn-back">&larr; Kembali</a>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="<?= BASE_URL ?>/includes/gsm-kuitansi-pdf.php?id_pembayaran=<?= (int)$row['id'] ?>&format=struk" class="btn-p btn-back">Mode Struk (80mm)</a>
             <a href="<?= BASE_URL ?>/includes/gsm-kuitansi-pdf.php?id_pembayaran=<?= (int)$row['id'] ?>&download=kuitansi" class="btn-p btn-back">Unduh Kuitansi (.pdf)</a>
             <a href="<?= BASE_URL ?>/includes/gsm-kuitansi-pdf.php?id_pembayaran=<?= (int)$row['id'] ?>&download=mutasi" class="btn-p btn-back">Unduh Mutasi (.pdf)</a>
             <button type="button" class="btn-p btn-primary" onclick="window.print()">Cetak / Simpan PDF</button>
@@ -198,5 +273,6 @@ $bulanLabel = siakad_bulan_indo((int)$row['bulan_angka']) . ' ' . (int)$row['tah
             <div class="stamp">SAH &amp; LUNAS · ILMUNA SIAKAD</div>
         </div>
     </div>
+    <?php endif; ?>
 </body>
 </html>

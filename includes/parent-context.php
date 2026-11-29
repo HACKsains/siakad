@@ -17,26 +17,62 @@ function siakad_resolve_parent_children(PDO $pdo, array $user): array {
     $children = [];
 
     if ($role === 'orang_tua' || hasRole('orang_tua')) {
-        // Cari via id_user atau email_gmail di siakad_orang_tua
+        // Cari semua record siakad_orang_tua yang cocok via id_user atau email_gmail
         $stO = $pdo->prepare("
             SELECT id FROM siakad_orang_tua
             WHERE id_user = :uid OR (:em != '' AND LOWER(email_gmail) = :em2)
-            LIMIT 1
         ");
         $stO->execute(['uid' => $uid, 'em' => $email, 'em2' => $email]);
-        $ortuId = (int)$stO->fetchColumn();
+        $ortuIds = array_map('intval', $stO->fetchAll(PDO::FETCH_COLUMN));
 
-        if ($ortuId > 0) {
+        if (!empty($ortuIds)) {
+            $ph = implode(',', array_fill(0, count($ortuIds), '?'));
             $stC = $pdo->prepare("
-                SELECT s.*, k.nama_kelas, k.tingkat, r.hubungan
+                SELECT DISTINCT s.*, k.nama_kelas, k.tingkat, r.hubungan
                 FROM siakad_orang_tua_siswa r
                 JOIN siakad_siswa s ON s.id = r.id_siswa
                 LEFT JOIN siakad_kelas k ON k.id = s.id_kelas
-                WHERE r.id_orang_tua = :oid
+                WHERE r.id_orang_tua IN ($ph)
                 ORDER BY s.nama_lengkap ASC
             ");
-            $stC->execute(['oid' => $ortuId]);
+            $stC->execute($ortuIds);
             $children = $stC->fetchAll(PDO::FETCH_ASSOC);
+        }
+
+        // Jika belum tersinkron ke siakad_orang_tua_siswa, cek langsung ke Ilmuna Learn (tanpa hardcode)
+        if (empty($children) && $email !== '' && function_exists('getLearnDBConnection')) {
+            try {
+                $lpdo = getLearnDBConnection();
+                if ($lpdo) {
+                    $stL = $lpdo->prepare("
+                        SELECT ls.id AS learn_siswa_id, ls.nis, ls.nisn, os.hubungan
+                        FROM orang_tua o
+                        JOIN orang_tua_siswa os ON os.id_orang_tua = o.id
+                        JOIN siswa ls ON ls.id = os.id_siswa
+                        WHERE LOWER(o.email_gmail) = :em
+                    ");
+                    $stL->execute(['em' => $email]);
+                    $lRows = $stL->fetchAll(PDO::FETCH_ASSOC);
+                    foreach ($lRows as $lr) {
+                        $stMap = $pdo->prepare("
+                            SELECT s.*, k.nama_kelas, k.tingkat
+                            FROM siakad_siswa s
+                            LEFT JOIN siakad_kelas k ON k.id = s.id_kelas
+                            WHERE s.learn_siswa_id = :lsid OR (s.nis != '' AND s.nis = :nis)
+                            LIMIT 1
+                        ");
+                        $stMap->execute([
+                            'lsid' => (int)$lr['learn_siswa_id'],
+                            'nis'  => (string)($lr['nis'] ?? ''),
+                        ]);
+                        $sw = $stMap->fetch(PDO::FETCH_ASSOC);
+                        if ($sw) {
+                            $sw['hubungan'] = (string)($lr['hubungan'] ?? 'Orang Tua');
+                            $children[] = $sw;
+                        }
+                    }
+                }
+            } catch (Throwable $e) {}
         }
     }
 
@@ -51,18 +87,6 @@ function siakad_resolve_parent_children(PDO $pdo, array $user): array {
         $stS->execute(['un1' => $uname, 'un2' => $uname, 'em1' => $email, 'em2' => $email]);
         $one = $stS->fetch(PDO::FETCH_ASSOC);
         if ($one) $children[] = $one;
-    }
-
-    // Fallback preview khusus admin agar admin bisa meninjau Portal Orang Tua
-    if (empty($children) && hasRole('admin')) {
-        $children = $pdo->query("
-            SELECT s.*, k.nama_kelas, k.tingkat, 'Preview Admin' AS hubungan
-            FROM siakad_siswa s
-            LEFT JOIN siakad_kelas k ON k.id = s.id_kelas
-            WHERE s.status_siswa = 'Aktif'
-            ORDER BY s.nama_lengkap ASC
-            LIMIT 10
-        ")->fetchAll(PDO::FETCH_ASSOC);
     }
 
     $selectedId = (int)($_GET['anak'] ?? $_SESSION['siakad_selected_child_id'] ?? 0);
@@ -103,7 +127,7 @@ function siakad_render_child_switcher(array $children, ?array $activeChild, stri
         $avatarHtml = $chFoto !== ''
             ? '<img src="' . siakad_e($chFoto) . '" alt="" loading="lazy" decoding="async" style="width:20px;height:20px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,0.6);" onerror="this.style.display=\'none\'">'
             : '<iconify-icon icon="solar:user-id-bold" width="15"></iconify-icon>';
-        echo '<a href="' . siakad_e($url) . '" class="siakad-btn siakad-btn-sm ' . ($isAct ? 'siakad-btn-primary' : 'siakad-btn-outline') . '">'
+        echo '<a href="' . siakad_e($url) . '" onclick="if(window.siakadLazyLoad){event.preventDefault();window.siakadLazyLoad(this.href,{preserveScroll:true,pushState:true});return false;}" class="siakad-btn siakad-btn-sm ' . ($isAct ? 'siakad-btn-primary' : 'siakad-btn-outline') . '">'
            . $avatarHtml . ' '
            . siakad_e($ch['nama_lengkap'])
            . ' <span style="opacity:0.8;font-size:10.5px;">(' . siakad_e($ch['nama_kelas'] ?: '-') . ')</span>'

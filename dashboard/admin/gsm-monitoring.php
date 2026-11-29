@@ -197,6 +197,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             'catatan'             => trim((string)($_POST['catatan'] ?? 'Diverifikasi oleh ' . $user['full_name'])),
             'send_email'          => true,
         ]);
+        if (!empty($res['success'])) {
+            $res['id_pembayaran'] = $idPay;
+            $res['struk_url']     = BASE_URL . '/includes/gsm-kuitansi-pdf.php?id_pembayaran=' . $idPay . '&format=struk';
+        }
         siakad_json($res);
     }
 
@@ -381,28 +385,35 @@ require_once BASE_PATH . '/includes/header.php';
 </div>
 
 <?php if (!empty($pendingPayments)): ?>
-<!-- Antrean Transaksi Menunggu Payment Gateway / Verifikasi -->
+<!-- Antrean Pengajuan Cash / Tunai, Transfer Manual & Pending Gateway -->
 <div class="siakad-card" style="margin-bottom:16px;border-left:4px solid var(--lumina-gold);">
     <strong style="font-family:Outfit,sans-serif;font-size:14.5px;color:#92400E;display:flex;align-items:center;gap:8px;margin-bottom:10px;">
         <iconify-icon icon="solar:clock-circle-bold" width="18"></iconify-icon>
-        Transaksi Menunggu Pembayaran Gateway / Verifikasi (<?= count($pendingPayments) ?>)
+        Daftar Pengajuan Cash / Tunai &amp; Verifikasi Pembayaran (<?= count($pendingPayments) ?>)
     </strong>
     <div class="siakad-table-wrap">
         <table class="siakad-table">
-            <thead><tr><th>Kode</th><th>Siswa</th><th>Bulan</th><th>Metode / Gateway</th><th>Nominal</th><th style="text-align:right;">Aksi</th></tr></thead>
+            <thead><tr><th>Kode</th><th>Siswa</th><th>Bulan</th><th>Metode &amp; Pembayar</th><th>Nominal</th><th style="text-align:right;">Aksi</th></tr></thead>
             <tbody>
-                <?php foreach ($pendingPayments as $pp): ?>
+                <?php foreach ($pendingPayments as $pp):
+                    $isCashReq = (strtolower((string)$pp['gateway_provider']) === 'cash' || stripos((string)$pp['metode_bayar'], 'tunai') !== false);
+                ?>
                 <tr>
-                    <td style="font-family:monospace;font-size:11.5px;font-weight:700;"><?= siakad_e($pp['kode_transaksi']) ?></td>
+                    <td style="font-family:monospace;font-size:11.5px;font-weight:700;"><?= siakad_e($pp['kode_transaksi']) ?><br><small style="color:#64748B;font-weight:400;"><?= date('d/m/Y H:i', strtotime($pp['tanggal_bayar'])) ?></small></td>
                     <td><strong><?= siakad_e($pp['nama_lengkap']) ?></strong> <small style="color:#64748B;">(<?= siakad_e($pp['nama_kelas'] ?: '-') ?>)</small></td>
                     <td><?= siakad_bulan_singkat((int)$pp['bulan_angka']) . ' ' . (int)$pp['tahun_tagihan'] ?></td>
-                    <td><span class="siakad-badge warning"><?= siakad_e($pp['metode_bayar']) ?> <?= $pp['gateway_provider'] ? '(' . strtoupper(siakad_e($pp['gateway_provider'])) . ')' : '' ?></span></td>
+                    <td>
+                        <span class="siakad-badge <?= $isCashReq ? 'info' : 'warning' ?>"><?= $isCashReq ? 'CASH / TUNAI' : siakad_e($pp['metode_bayar']) ?> <?= !$isCashReq && $pp['gateway_provider'] ? '(' . strtoupper(siakad_e($pp['gateway_provider'])) . ')' : '' ?></span>
+                        <?php if (!empty($pp['nama_pengirim']) || !empty($pp['bank_asal'])): ?>
+                            <div style="font-size:11px;color:#475569;margin-top:3px;"><?= siakad_e($pp['nama_pengirim'] ?: '-') ?><?= !empty($pp['bank_asal']) ? ' · ' . siakad_e($pp['bank_asal']) : '' ?></div>
+                        <?php endif; ?>
+                    </td>
                     <td style="font-weight:800;"><?= siakad_format_rupiah($pp['nominal_bayar']) ?></td>
                     <td style="text-align:right;white-space:nowrap;">
                         <?php if (!empty($pp['bukti_file'])): ?>
                             <a href="<?= BASE_URL . '/' . ltrim(siakad_e($pp['bukti_file']), '/') ?>" target="_blank" class="siakad-btn siakad-btn-outline siakad-btn-sm">Lihat Bukti</a>
                         <?php endif; ?>
-                        <button type="button" class="siakad-btn siakad-btn-emerald siakad-btn-sm" onclick="verifyPending(<?= (int)$pp['id'] ?>)">Setujui &amp; Lunaskan</button>
+                        <button type="button" class="siakad-btn siakad-btn-emerald siakad-btn-sm" onclick="verifyPending(<?= (int)$pp['id'] ?>, <?= $isCashReq ? 'true' : 'false' ?>)"><?= $isCashReq ? 'Konfirmasi Terima Cash' : 'Setujui &amp; Lunaskan' ?></button>
                         <button type="button" class="siakad-btn siakad-btn-danger siakad-btn-sm" onclick="rejectPending(<?= (int)$pp['id'] ?>)">Tolak</button>
                     </td>
                 </tr>
@@ -650,14 +661,24 @@ async function sendReminderOne(idTag) {
     if (res.success) Ilmuna.success('Pengingat Terkirim', res.message);
     else Ilmuna.error('Gagal Kirim', res.message);
 }
-async function verifyPending(idPay) {
-    const ok = await Ilmuna.confirm('success', 'Setujui Pembayaran Ini?', 'Status tagihan akan berubah menjadi LUNAS, saldo mutasi kas bertambah, dan kuitansi serta bukti mutasi PDF dikirim ke Gmail orang tua.');
+async function verifyPending(idPay, isCash = false) {
+    const title = isCash ? 'Konfirmasi Terima Pembayaran Cash?' : 'Setujui Pembayaran Ini?';
+    const ok = await Ilmuna.confirm('success', title, 'Status tagihan akan berubah menjadi LUNAS, saldo mutasi kas bertambah, struk siap dicetak, serta mutasi & kwitansi PDF dikirim ke Gmail orang tua.');
     if (!ok) return;
     const fd = new FormData();
     fd.append('action', 'verify_payment'); fd.append('id_pembayaran', idPay); fd.append('csrf_token', window.SIAKAD_CSRF);
     const res = await siakadFetch('<?= BASE_URL ?>/dashboard/admin/gsm-monitoring', { method: 'POST', body: fd });
-    if (res.success) { Ilmuna.success('Terverifikasi', res.message); await siakadRefreshView(); }
-    else Ilmuna.error('Gagal', res.message);
+    if (res.success) {
+        if (res.struk_url) {
+            const cetak = await Ilmuna.confirm('success', 'Pembayaran Lunas & Terkirim ke Gmail!', (res.message || '') + ' Cetak struk pembayaran sekarang?');
+            if (cetak) window.open(res.struk_url, '_blank');
+        } else {
+            Ilmuna.success('Terverifikasi', res.message);
+        }
+        await siakadRefreshView();
+    } else {
+        Ilmuna.error('Gagal', res.message);
+    }
 }
 async function rejectPending(idPay) {
     const ok = await Ilmuna.confirm('error', 'Tolak Pembayaran Pending?', 'Tagihan akan dikembalikan ke status Ditolak dan orang tua akan menerima notifikasi email.');
