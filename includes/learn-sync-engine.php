@@ -53,7 +53,22 @@ function siakad_fetch_from_learn(string $scope = 'all', string $tahunPelajaran =
         if ($code === 200 && is_string($resp) && $resp !== '') {
             $decoded = json_decode($resp, true);
             if (is_array($decoded) && !empty($decoded['success']) && isset($decoded['data'])) {
-                return ['ok' => true, 'transport' => 'hmac_api', 'data' => $decoded['data']];
+                $apiData = $decoded['data'];
+                if (in_array($scope, ['all', 'master', 'orang_tua'], true) && empty($apiData['orang_tua']) && function_exists('getLearnDBConnection')) {
+                    $lpdoFallback = getLearnDBConnection();
+                    if ($lpdoFallback) {
+                        try {
+                            $apiData['orang_tua'] = $lpdoFallback->query("
+                                SELECT id, id_user, nama_ayah, no_hp_ayah, pekerjaan_ayah, nama_ibu, no_hp_ibu, pekerjaan_ibu, nama_wali, no_hp_wali, email_gmail, alamat
+                                FROM orang_tua ORDER BY id ASC
+                            ")->fetchAll(PDO::FETCH_ASSOC);
+                            $apiData['orang_tua_siswa'] = $lpdoFallback->query("
+                                SELECT id, id_orang_tua, id_siswa, hubungan, is_primary FROM orang_tua_siswa ORDER BY id ASC
+                            ")->fetchAll(PDO::FETCH_ASSOC);
+                        } catch (Throwable $e) {}
+                    }
+                }
+                return ['ok' => true, 'transport' => 'hmac_api', 'data' => $apiData];
             }
         }
     }
