@@ -183,17 +183,6 @@ require_once BASE_PATH . '/includes/header.php';
     </div>
 </div>
 
-<div class="siakad-card" style="margin-bottom:14px;padding:12px 18px;background:#F0F9FF;border-left:4px solid #0D7A87;">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:12.5px;color:#1D3B5E;">
-        <div>
-            <iconify-icon icon="solar:verified-check-bold" width="16" style="color:#0D7A87;"></iconify-icon>
-            <strong>Sumber Nilai 100% Murni dari LMS Ilmuna Learn (<code>C:\laragon\www\learn</code>):</strong>
-            50% Kognitif (Tugas, Proyek, LKPD, Formatif, Sumatif LM, STS, SAS) + 40% Afektif (Sikap) + 10% Psikomotorik (Praktik).
-        </div>
-        <span class="siakad-badge info">Klik nilai / tombol Rincian LMS untuk melihat butir penilaian asli</span>
-    </div>
-</div>
-
 <div class="siakad-card">
     <div class="siakad-table-wrap">
         <table class="siakad-table">
