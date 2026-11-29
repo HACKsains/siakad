@@ -170,13 +170,15 @@ function siakad_get_sso_config(?PDO $pdo = null): array {
 
 // ==============================================================================
 // PENGATURAN PAYMENT GATEWAY & REKENING GSM (DISIMPAN DI CONFIG, BUKAN DATABASE)
+// Catatan: Untuk Production key (Mid-server-* / Mid-client-*), isi di config.local.php
+//          (file gitignored) agar tidak terblokir oleh GitHub Secret Scanning.
 // ==============================================================================
 if (!defined('PG_ENABLED'))        define('PG_ENABLED', true);
 if (!defined('PG_PROVIDER'))       define('PG_PROVIDER', 'midtrans'); // midtrans | xendit | tripay | duitku
 if (!defined('PG_MODE'))           define('PG_MODE', 'sandbox');      // sandbox | production
 if (!defined('PG_MERCHANT_ID'))    define('PG_MERCHANT_ID', '');
 if (!defined('PG_CLIENT_KEY'))     define('PG_CLIENT_KEY', '');
-if (!defined('PG_SERVER_KEY'))     define('PG_SERVER_KEY', 'SB-Mid-server-o6UQaPsJ8Oamhc1DGLR~ANGk'); // Kosongkan di Sandbox untuk Simulator Built-in
+if (!defined('PG_SERVER_KEY'))     define('PG_SERVER_KEY', '');       // Kosongkan di Sandbox untuk Simulator Built-in
 if (!defined('PG_WEBHOOK_SECRET')) define('PG_WEBHOOK_SECRET', '');
 if (!defined('GSM_BANK_INFO'))     define('GSM_BANK_INFO', 'BSI 7123456789 a.n. Bendahara GSM Ilmuna');
 

@@ -331,8 +331,8 @@ function siakad_pg_create_invoice(PDO $pdo, array $tagihan, array $siswa, ?array
             $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
             curl_close($ch);
             $dec = is_string($res) ? json_decode($res, true) : null;
-            if ($code >= 200 && $code < 300 && !empty($dec['redirect_url'])) {
-                $paymentUrl  = (string)$dec['redirect_url'];
+            if ($code >= 200 && $code < 300 && (!empty($dec['token']) || !empty($dec['redirect_url']))) {
+                $paymentUrl  = BASE_URL . '/api/payment-checkout.php?sim_order=' . urlencode($orderId);
                 $gatewayRef  = (string)($dec['token'] ?? $orderId);
                 $rawResponse = $dec;
             }
