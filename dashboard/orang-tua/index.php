@@ -105,6 +105,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'uploa
 
 $pgCfg    = siakad_pg_config($pdo);
 $bankInfo = siakad_gsm_bank_info();
+$pgFinishSettled = false;
+$pgFinishOrderId = trim((string)($_GET['order_id'] ?? ''));
+
+if ($activeChild && $pgCfg['provider'] === 'midtrans' && $pgCfg['server_key'] !== '' && (isset($_GET['pg_finish']) || $pgFinishOrderId !== '')) {
+    if ($pgFinishOrderId !== '') {
+        $syncRes = siakad_pg_sync_midtrans_status($pdo, $pgFinishOrderId);
+        if (!empty($syncRes['settled'])) {
+            $pgFinishSettled = true;
+        }
+    } else {
+        $stPend = $pdo->prepare("SELECT gateway_order_id FROM gsm_pembayaran WHERE id_siswa = :sid AND gateway_provider = 'midtrans' AND status_verifikasi = 'pending' AND gateway_order_id IS NOT NULL ORDER BY id DESC LIMIT 5");
+        $stPend->execute(['sid' => (int)$activeChild['id']]);
+        foreach ($stPend->fetchAll(PDO::FETCH_COLUMN) as $pOid) {
+            $syncRes = siakad_pg_sync_midtrans_status($pdo, (string)$pOid);
+            if (!empty($syncRes['settled'])) {
+                $pgFinishSettled = true;
+            }
+        }
+    }
+}
 
 $tagihanList = [];
 $mutasiList  = [];
@@ -169,7 +189,7 @@ siakad_render_child_switcher($children, $activeChild, BASE_URL . '/dashboard/ora
 ?>
 
 <?php if ($activeChild): ?>
-<?php if (isset($_GET['pg_paid'])): ?>
+<?php if (isset($_GET['pg_paid']) || $pgFinishSettled): ?>
 <script>window.addEventListener('load', () => { if (window.Ilmuna) Ilmuna.success('Pembayaran Lunas!', 'Pembayaran online GSM Anda berhasil diverifikasi otomatis oleh Payment Gateway & bukti mutasi dikirim ke Gmail.'); });</script>
 <?php endif; ?>
 

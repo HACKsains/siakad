@@ -533,6 +533,79 @@ function siakad_pg_verify_webhook(PDO $pdo, string $provider, string $rawBody, a
 }
 
 /**
+ * Tarik & verifikasi status transaksi langsung dari Midtrans Status API (/v2/{order_id}/status)
+ * Berguna untuk fallback sinkronisasi instan saat callback finish (?pg_finish=1) terutama di localhost.
+ */
+function siakad_pg_sync_midtrans_status(PDO $pdo, string $orderId): array {
+    $cfg = siakad_pg_config($pdo);
+    if ($cfg['provider'] !== 'midtrans' || $cfg['server_key'] === '' || !function_exists('curl_init')) {
+        return ['success' => false, 'message' => 'Midtrans Server Key belum dikonfigurasi.'];
+    }
+
+    $stPay = $pdo->prepare("SELECT * FROM gsm_pembayaran WHERE gateway_order_id = :oid LIMIT 1");
+    $stPay->execute(['oid' => $orderId]);
+    $pay = $stPay->fetch(PDO::FETCH_ASSOC);
+    if (!$pay) {
+        return ['success' => false, 'message' => 'Transaksi tidak ditemukan.'];
+    }
+    if ($pay['status_verifikasi'] === 'verified') {
+        return ['success' => true, 'settled' => true, 'status' => 'settlement', 'message' => 'Sudah lunas.'];
+    }
+
+    $apiBase = ($cfg['mode'] === 'production')
+        ? 'https://api.midtrans.com/v2/'
+        : 'https://api.sandbox.midtrans.com/v2/';
+    $ch = curl_init($apiBase . rawurlencode($orderId) . '/status');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 15,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_HTTPHEADER     => [
+            'Accept: application/json',
+            'Authorization: Basic ' . base64_encode($cfg['server_key'] . ':'),
+        ],
+    ]);
+    $res  = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    $dec = is_string($res) ? json_decode($res, true) : null;
+    if ($code < 200 || $code >= 300 || !is_array($dec)) {
+        return ['success' => false, 'http_code' => $code, 'message' => (string)($dec['status_message'] ?? 'Status belum tersedia di Midtrans.')];
+    }
+
+    $rawStatus = strtolower(trim((string)($dec['transaction_status'] ?? '')));
+    if (in_array($rawStatus, ['settlement', 'capture'], true)) {
+        $settle = siakad_gsm_settle_payment($pdo, (int)$pay['id_tagihan'], [
+            'id_pembayaran'        => (int)$pay['id'],
+            'metode_bayar'         => $pay['metode_bayar'] ?: 'Payment Gateway',
+            'gateway_provider'     => 'midtrans',
+            'gateway_status'       => $rawStatus,
+            'gateway_reference'    => (string)($dec['transaction_id'] ?? $pay['gateway_reference']),
+            'gateway_payload_json' => $dec,
+            'verified_by_user_id'  => null,
+            'verified_by_name'     => 'Midtrans Snap Verify',
+            'catatan'              => 'Pelunasan terverifikasi via Midtrans (' . ($dec['payment_type'] ?? $rawStatus) . ')',
+            'send_email'           => true,
+        ]);
+        $settle['settled'] = !empty($settle['success']);
+        $settle['status']  = $rawStatus;
+        return $settle;
+    }
+
+    if (in_array($rawStatus, ['expire', 'cancel', 'deny', 'failure'], true)) {
+        $pdo->prepare("UPDATE gsm_pembayaran SET status_verifikasi = 'expired', gateway_status = :gst, gateway_payload_json = :gjson WHERE id = :pid")
+            ->execute(['gst' => $rawStatus, 'gjson' => json_encode($dec), 'pid' => (int)$pay['id']]);
+        $pdo->prepare("UPDATE gsm_tagihan SET status = 'belum_bayar' WHERE id = :tid AND status = 'menunggu_verifikasi'")
+            ->execute(['tid' => (int)$pay['id_tagihan']]);
+        return ['success' => true, 'settled' => false, 'status' => $rawStatus, 'message' => 'Transaksi kadaluarsa/dibatalkan.'];
+    }
+
+    $pdo->prepare("UPDATE gsm_pembayaran SET gateway_status = :gst, gateway_payload_json = :gjson WHERE id = :pid")
+        ->execute(['gst' => $rawStatus ?: 'pending', 'gjson' => json_encode($dec), 'pid' => (int)$pay['id']]);
+    return ['success' => true, 'settled' => false, 'status' => $rawStatus ?: 'pending', 'message' => 'Menunggu pembayaran diselesaikan.'];
+}
+
+/**
  * Atomic Settlement GSM (Cash/Tunai di Sekolah, Approve Bukti Transfer, maupun Auto-Webhook Payment Gateway)
  * Menjamin idempotency, update saldo berjalan gsm_mutasi_kas, dan trigger Gmail otomatis!
  */
