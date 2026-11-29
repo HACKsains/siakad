@@ -320,7 +320,7 @@ foreach ($stT->fetchAll(PDO::FETCH_ASSOC) as $t) {
     }
 }
 
-// Antrean Menunggu Verifikasi / Pending Gateway
+// Antrean Pengajuan Cash / Tunai & Transfer Manual (Payment Gateway otomatis tidak ditampilkan)
 $pendingPayments = $pdo->query("
     SELECT p.*, t.bulan_angka, t.tahun_tagihan, s.nama_lengkap, s.nis, k.nama_kelas
     FROM gsm_pembayaran p
@@ -328,6 +328,7 @@ $pendingPayments = $pdo->query("
     JOIN siakad_siswa s ON s.id = p.id_siswa
     LEFT JOIN siakad_kelas k ON k.id = s.id_kelas
     WHERE p.status_verifikasi = 'pending'
+      AND (p.gateway_provider IS NULL OR p.gateway_provider IN ('', 'cash', 'manual'))
     ORDER BY p.created_at DESC LIMIT 30
 ")->fetchAll(PDO::FETCH_ASSOC);
 
