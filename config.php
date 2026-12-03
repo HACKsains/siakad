@@ -136,8 +136,8 @@ if (!defined('LEARN_DB_PASS'))          define('LEARN_DB_PASS', 'Ilmuna28@');
 if (!defined('ILMUNA_SSO_ENABLED'))         define('ILMUNA_SSO_ENABLED', true);
 if (!defined('ILMUNA_SSO_ENFORCED'))        define('ILMUNA_SSO_ENFORCED', false);
 if (!defined('ILMUNA_SSO_URL'))             define('ILMUNA_SSO_URL', 'https://margo-one.ilmuna.my.id');
-if (!defined('ILMUNA_SSO_PUBLIC_KEY'))      define('ILMUNA_SSO_PUBLIC_KEY', 'pk_sso_siakad_8b4e2f91a3c74d60e1f5a9c2');
-if (!defined('ILMUNA_SSO_PRIVATE_KEY'))     define('ILMUNA_SSO_PRIVATE_KEY', 'sk_sso_siakad_4e9a1c7f2d6b80e3a5f1c9d4b7e2a6f8c1d3e5b9a2f4c7d8e0b3a6f1c4d9e2b5');
+if (!defined('ILMUNA_SSO_PUBLIC_KEY'))      define('ILMUNA_SSO_PUBLIC_KEY', 'pk_sso_c0d50b030150d57bdd4e03c7edb5b07c');
+if (!defined('ILMUNA_SSO_PRIVATE_KEY'))     define('ILMUNA_SSO_PRIVATE_KEY', 'sk_sso_b586434283c56ef08f17593797116bf87308ae684b00fd68443965bac960a15c');
 if (!defined('ILMUNA_SSO_SIG_MODE'))        define('ILMUNA_SSO_SIG_MODE', 'HMAC-SHA256');
 if (!defined('ILMUNA_SSO_RSA_PRIVATE_PEM')) define('ILMUNA_SSO_RSA_PRIVATE_PEM', '');
 
