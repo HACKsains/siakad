@@ -17,12 +17,26 @@ function siakad_resolve_parent_children(PDO $pdo, array $user): array {
     $children = [];
 
     if ($role === 'orang_tua' || hasRole('orang_tua')) {
-        // Cari semua record siakad_orang_tua yang cocok via id_user atau email_gmail
+        $unameLower = strtolower($uname);
+        // Cari semua record siakad_orang_tua yang cocok via id_user, username akun, atau email_gmail
         $stO = $pdo->prepare("
-            SELECT id FROM siakad_orang_tua
-            WHERE id_user = :uid OR (:em != '' AND LOWER(email_gmail) = :em2)
+            SELECT DISTINCT o.id
+            FROM siakad_orang_tua o
+            LEFT JOIN siakad_users u ON u.id = o.id_user
+            WHERE o.id_user = :uid
+               OR (:em1 != '' AND LOWER(o.email_gmail) = :em2)
+               OR (:em3 != '' AND LOWER(u.email) = :em4)
+               OR (:un1 != '' AND LOWER(u.username) = :un2)
         ");
-        $stO->execute(['uid' => $uid, 'em' => $email, 'em2' => $email]);
+        $stO->execute([
+            'uid' => $uid,
+            'em1' => $email,
+            'em2' => $email,
+            'em3' => $email,
+            'em4' => $email,
+            'un1' => $unameLower,
+            'un2' => $unameLower,
+        ]);
         $ortuIds = array_map('intval', $stO->fetchAll(PDO::FETCH_COLUMN));
 
         if (!empty($ortuIds)) {
@@ -40,18 +54,26 @@ function siakad_resolve_parent_children(PDO $pdo, array $user): array {
         }
 
         // Jika belum tersinkron ke siakad_orang_tua_siswa, cek langsung ke Ilmuna Learn (tanpa hardcode)
-        if (empty($children) && $email !== '' && function_exists('getLearnDBConnection')) {
+        if (empty($children) && ($email !== '' || $unameLower !== '') && function_exists('getLearnDBConnection')) {
             try {
                 $lpdo = getLearnDBConnection();
                 if ($lpdo) {
                     $stL = $lpdo->prepare("
-                        SELECT ls.id AS learn_siswa_id, ls.nis, ls.nisn, os.hubungan
+                        SELECT DISTINCT ls.id AS learn_siswa_id, ls.nis, ls.nisn, os.hubungan
                         FROM orang_tua o
+                        LEFT JOIN users u ON u.id = o.id_user
                         JOIN orang_tua_siswa os ON os.id_orang_tua = o.id
                         JOIN siswa ls ON ls.id = os.id_siswa
-                        WHERE LOWER(o.email_gmail) = :em
+                        WHERE (:un1 != '' AND LOWER(u.username) = :un2)
+                           OR (:em1 != '' AND (LOWER(o.email_gmail) = :em2 OR LOWER(u.email) = :em3))
                     ");
-                    $stL->execute(['em' => $email]);
+                    $stL->execute([
+                        'un1' => $unameLower,
+                        'un2' => $unameLower,
+                        'em1' => $email,
+                        'em2' => $email,
+                        'em3' => $email,
+                    ]);
                     $lRows = $stL->fetchAll(PDO::FETCH_ASSOC);
                     foreach ($lRows as $lr) {
                         $stMap = $pdo->prepare("
