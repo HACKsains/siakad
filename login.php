@@ -33,8 +33,16 @@ if (($_GET['msg'] ?? '') === 'logged_out') {
     $infoMsg = 'Silakan masuk terlebih dahulu untuk mengakses portal SIAKAD.';
 }
 
-// Redirect ke Margo One SSO jika tombol SSO diklik
-if (isset($_GET['sso_login']) && defined('ILMUNA_SSO_ENABLED') && ILMUNA_SSO_ENABLED) {
+// Redirect otomatis ke Margo One SSO jika ?sso_login=1 atau ILMUNA_SSO_ENFORCED aktif
+$isLocalBypass   = isset($_GET['local']) && $_GET['local'] === '1';
+$isJustLoggedOut = (($_GET['msg'] ?? '') === 'logged_out');
+$shouldAutoSso   = defined('ILMUNA_SSO_ENFORCED') && ILMUNA_SSO_ENFORCED
+    && !$isLocalBypass
+    && !$isJustLoggedOut
+    && empty($error)
+    && $_SERVER['REQUEST_METHOD'] === 'GET';
+
+if ((isset($_GET['sso_login']) || $shouldAutoSso) && defined('ILMUNA_SSO_ENABLED') && ILMUNA_SSO_ENABLED) {
     try {
         require_once __DIR__ . '/sdk/ilmuna-sso-client.php';
         $ssoCfg  = siakad_get_sso_config($pdo);

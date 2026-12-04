@@ -134,7 +134,10 @@ if (!defined('LEARN_DB_PASS'))          define('LEARN_DB_PASS', 'Ilmuna28@');
 // INTEGRASI MARGO ONE SSO (OAUTH 2.0 + PKCE + RS256 + GLOBAL SLO)
 // ==============================================================================
 if (!defined('ILMUNA_SSO_ENABLED'))         define('ILMUNA_SSO_ENABLED', true);
-if (!defined('ILMUNA_SSO_ENFORCED'))        define('ILMUNA_SSO_ENFORCED', false);
+if (!defined('ILMUNA_SSO_ENFORCED')) {
+    $__ssoHost = strtolower((string)(parse_url(BASE_URL, PHP_URL_HOST) ?: 'localhost'));
+    define('ILMUNA_SSO_ENFORCED', !in_array($__ssoHost, ['localhost', '127.0.0.1'], true));
+}
 if (!defined('ILMUNA_SSO_URL'))             define('ILMUNA_SSO_URL', 'https://margo-one.ilmuna.my.id');
 if (!defined('ILMUNA_SSO_PUBLIC_KEY'))      define('ILMUNA_SSO_PUBLIC_KEY', 'pk_sso_c0d50b030150d57bdd4e03c7edb5b07c');
 if (!defined('ILMUNA_SSO_PRIVATE_KEY'))     define('ILMUNA_SSO_PRIVATE_KEY', 'sk_sso_b586434283c56ef08f17593797116bf87308ae684b00fd68443965bac960a15c');
