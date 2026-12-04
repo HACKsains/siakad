@@ -145,28 +145,11 @@ if (!defined('ILMUNA_SSO_SIG_MODE'))        define('ILMUNA_SSO_SIG_MODE', 'HMAC-
 if (!defined('ILMUNA_SSO_RSA_PRIVATE_PEM')) define('ILMUNA_SSO_RSA_PRIVATE_PEM', '');
 
 function siakad_get_sso_config(?PDO $pdo = null): array {
-    $pub  = ILMUNA_SSO_PUBLIC_KEY;
-    $priv = ILMUNA_SSO_PRIVATE_KEY;
-    $url  = ILMUNA_SSO_URL;
-    $mode = ILMUNA_SSO_SIG_MODE;
-    try {
-        if ($pdo === null && function_exists('getDBConnection')) {
-            $pdo = getDBConnection();
-        }
-        if ($pdo) {
-            $dbPub  = trim((string)siakad_get_setting($pdo, 'sso_public_key', ''));
-            $dbPriv = trim((string)siakad_get_setting($pdo, 'sso_private_key', ''));
-            $dbUrl  = trim((string)siakad_get_setting($pdo, 'sso_url', ''));
-            if ($dbPub !== '')  $pub  = $dbPub;
-            if ($dbPriv !== '') $priv = $dbPriv;
-            if ($dbUrl !== '')  $url  = $dbUrl;
-        }
-    } catch (Throwable $e) {}
     return [
-        'sso_url'         => $url,
-        'public_key'      => $pub,
-        'private_key'     => $priv,
-        'sig_mode'        => $mode,
+        'sso_url'         => ILMUNA_SSO_URL,
+        'public_key'      => ILMUNA_SSO_PUBLIC_KEY,
+        'private_key'     => ILMUNA_SSO_PRIVATE_KEY,
+        'sig_mode'        => ILMUNA_SSO_SIG_MODE,
         'rsa_private_pem' => ILMUNA_SSO_RSA_PRIVATE_PEM,
     ];
 }
